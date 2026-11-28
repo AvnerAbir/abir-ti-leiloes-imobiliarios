@@ -225,7 +225,7 @@ def verificar_acesso():
     <div class="abir-header">
         <div class="abir-logo">ABIR TI</div>
         <div class="abir-subtitle">
-            INTELIGÊNCIA EM LEILÃ•ES IMOBILIÃRIOS
+            INTELIGÊNCIA EM LEILÃ•ES IMOBILIÁRIOS
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -382,7 +382,7 @@ df = carregar_imoveis()
 
 if df.empty:
 
-    st.error("A base consolidada não foi encontrada ou estÃ¡ vazia.")
+    st.error("A base consolidada não foi encontrada ou está vazia.")
 
     st.info(
         "Verifique o arquivo "
@@ -451,7 +451,7 @@ st.markdown(
     <div class="abir-header">
         <div class="abir-logo">ABIR TI</div>
         <div class="abir-subtitle">
-            INTELIGÊNCIA EM LEILÃ•ES IMOBILIÃRIOS
+            INTELIGÊNCIA EM LEILÃ•ES IMOBILIÁRIOS
         </div>
         <div class="abir-description">
             Encontre oportunidades imobiliárias.<br>
@@ -479,7 +479,7 @@ with st.sidebar:
 
     st.markdown("## ABIR TI")
 
-    st.caption("Consulta de imóveis em leilÃ£o")
+    st.caption("Consulta de imóveis em leilão")
 
     st.divider()
 
@@ -521,7 +521,7 @@ col1, col2, col3, col4 = st.columns(4)
 
 indicadores = [
     (col1, "Total de imóveis", total),
-    (col2, "Cadastros vÃ¡lidos", validos),
+    (col2, "Cadastros válidos", validos),
     (col3, "Cadastros parciais", parciais),
     (col4, "Registros com erro", erros)
 ]
@@ -691,7 +691,7 @@ if situacao == "Válidos e parciais":
         )
     ]
 
-elif situacao == "Somente vÃ¡lidos":
+elif situacao == "Somente válidos":
 
     resultado = resultado[
         resultado["Classificacao_Exibicao"] == "Válido"
@@ -710,7 +710,7 @@ elif situacao == "Somente parciais":
 
 pesquisa = st.text_input(
     "Pesquisar por endereço, código, processo ou palavra-chave",
-    placeholder="Ex.: apartamento, BrasÃ­lia, 235138..."
+    placeholder="Ex.: apartamento, Brasília, 235138..."
 )
 
 if pesquisa.strip():
@@ -759,7 +759,7 @@ if pesquisa.strip():
 st.divider()
 
 st.markdown(
-    '<h3 class="section-title">ImÃ³veis encontrados</h3>',
+    '<h3 class="section-title">Imóveis encontrados</h3>',
     unsafe_allow_html=True
 )
 
@@ -909,7 +909,7 @@ else:
                 )
 
                 st.write(
-                    f"**EndereÃ§o:** {mostrar_valor(registro['Endereco'])}"
+                    f"**Endereço:** {mostrar_valor(registro['Endereco'])}"
                 )
 
                 st.write(
@@ -926,7 +926,7 @@ else:
 
                 st.write(classificacao)
 
-                st.write("**AvaliaÃ§Ã£o**")
+                st.write("**Avaliação**")
 
                 st.write(
                     mostrar_valor(registro["Valor_Avaliacao"])
@@ -1092,7 +1092,7 @@ else:
             )
 
             st.write(
-                f"**Código do leilÃ£o:** {mostrar_valor(registro['Codigo_Leilao'])}"
+                f"**Código do leilão:** {mostrar_valor(registro['Codigo_Leilao'])}"
             )
 
             st.write(
@@ -1112,13 +1112,13 @@ else:
             )
 
             st.write(
-                f"**EndereÃ§o:** {mostrar_valor(registro['Endereco'])}"
+                f"**Endereço:** {mostrar_valor(registro['Endereco'])}"
             )
 
         with c2:
 
             st.write(
-                f"**AvaliaÃ§Ã£o:** {mostrar_valor(registro['Valor_Avaliacao'])}"
+                f"**Avaliação:** {mostrar_valor(registro['Valor_Avaliacao'])}"
             )
 
             st.write(
@@ -1176,7 +1176,7 @@ else:
             )
 
             st.write(
-                f"**Link da relaÃ§Ã£o do leilÃ£o:** "
+                f"**Link da relação do leilão:** "
                 f"{mostrar_valor(registro['Link_Relacao_Leilao'])}"
             )
 
@@ -1205,7 +1205,7 @@ st.markdown("""
     font-size:13px;
 ">
     <strong>ABIR TI</strong><br>
-    InteligÃªncia em Leilões Imobiliários<br><br>
+    Inteligência em Leilões Imobiliários<br><br>
     Página desenvolvida por Petercley
 </div>
 """, unsafe_allow_html=True)
