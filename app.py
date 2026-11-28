@@ -225,7 +225,7 @@ def verificar_acesso():
     <div class="abir-header">
         <div class="abir-logo">ABIR TI</div>
         <div class="abir-subtitle">
-            INTELIGÊNCIA EM LEILÃ•ES IMOBILIÁRIOS
+            INTELIGÊNCIA EM LEILÕES IMOBILIÁRIOS
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -451,7 +451,7 @@ st.markdown(
     <div class="abir-header">
         <div class="abir-logo">ABIR TI</div>
         <div class="abir-subtitle">
-            INTELIGÊNCIA EM LEILÃ•ES IMOBILIÁRIOS
+            INTELIGÊNCIA EM LEILÕES IMOBILIÁRIOS
         </div>
         <div class="abir-description">
             Encontre oportunidades imobiliárias.<br>
