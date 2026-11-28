@@ -23,8 +23,8 @@ ARQUIVO_USUARIOS = PASTA / "usuarios.json"
 MODO_TESTE_SEM_LOGIN = False
 
 st.set_page_config(
-    page_title="ABIR TI | LeilÃµes ImobiliÃ¡rios",
-    page_icon="ðŸ ",
+    page_title="ABIR TI | Leilões Imobiliários",
+    page_icon="🏠",
     layout="wide"
 )
 
@@ -151,7 +151,7 @@ def calcular_hash_senha(senha, salt):
 
 def carregar_usuarios():
 
-    # Primeiro, tenta carregar os usuÃ¡rios dos Secrets na nuvem.
+    # Primeiro, tenta carregar os usuários dos Secrets na nuvem.
     try:
         usuarios_json = st.secrets.get("usuarios_json")
 
@@ -162,7 +162,7 @@ def carregar_usuarios():
     except Exception:
         pass
 
-    # Se nÃ£o houver Secrets, utiliza o arquivo local.
+    # Se não houver Secrets, utiliza o arquivo local.
     if not ARQUIVO_USUARIOS.exists():
         return None
 
@@ -213,7 +213,7 @@ def verificar_acesso():
     if not usuarios:
 
         st.error(
-            "Acesso indisponÃ­vel. A configuraÃ§Ã£o dos usuÃ¡rios "
+            "Acesso indisponível. A configuração dos usuários "
             "precisa ser realizada."
         )
         st.stop()
@@ -225,17 +225,17 @@ def verificar_acesso():
     <div class="abir-header">
         <div class="abir-logo">ABIR TI</div>
         <div class="abir-subtitle">
-            INTELIGÃŠNCIA EM LEILÃ•ES IMOBILIÃRIOS
+            INTELIGÊNCIA EM LEILÃ•ES IMOBILIÃRIOS
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-    st.subheader("Acesso Ã  plataforma")
-    st.caption("Ãrea restrita para usuÃ¡rios autorizados.")
+    st.subheader("Acesso à plataforma")
+    st.caption("Área restrita para usuários autorizados.")
 
     with st.form("form_login"):
 
-        usuario = st.text_input("UsuÃ¡rio")
+        usuario = st.text_input("Usuário")
         senha = st.text_input("Senha", type="password")
 
         entrar = st.form_submit_button(
@@ -255,7 +255,7 @@ def verificar_acesso():
             st.rerun()
 
         else:
-            st.error("UsuÃ¡rio ou senha invÃ¡lidos.")
+            st.error("Usuário ou senha inválidos.")
 
     st.stop()
 
@@ -304,12 +304,12 @@ def opcoes_coluna(df, coluna):
 def mostrar_valor(valor):
 
     if pd.isna(valor):
-        return "NÃ£o informado"
+        return "Não informado"
 
     valor = str(valor).strip()
 
     if not valor or valor.lower() == "nan":
-        return "NÃ£o informado"
+        return "Não informado"
 
     return valor
 
@@ -382,7 +382,7 @@ df = carregar_imoveis()
 
 if df.empty:
 
-    st.error("A base consolidada nÃ£o foi encontrada ou estÃ¡ vazia.")
+    st.error("A base consolidada não foi encontrada ou estÃ¡ vazia.")
 
     st.info(
         "Verifique o arquivo "
@@ -451,12 +451,12 @@ st.markdown(
     <div class="abir-header">
         <div class="abir-logo">ABIR TI</div>
         <div class="abir-subtitle">
-            INTELIGÃŠNCIA EM LEILÃ•ES IMOBILIÃRIOS
+            INTELIGÊNCIA EM LEILÃ•ES IMOBILIÃRIOS
         </div>
         <div class="abir-description">
-            Encontre oportunidades imobiliÃ¡rias.<br>
-            Consulte imÃ³veis de leilÃµes judiciais e extrajudiciais
-            em diferentes portais, em um sÃ³ lugar.
+            Encontre oportunidades imobiliárias.<br>
+            Consulte imóveis de leilões judiciais e extrajudiciais
+            em diferentes portais, em um só lugar.
         </div>
     </div>
     """,
@@ -467,7 +467,7 @@ st.markdown(
 if st.session_state.get("perfil_atual"):
 
     st.caption(
-        f"UsuÃ¡rio conectado: {st.session_state['perfil_atual']}"
+        f"Usuário conectado: {st.session_state['perfil_atual']}"
     )
 
 
@@ -479,7 +479,7 @@ with st.sidebar:
 
     st.markdown("## ABIR TI")
 
-    st.caption("Consulta de imÃ³veis em leilÃ£o")
+    st.caption("Consulta de imóveis em leilÃ£o")
 
     st.divider()
 
@@ -500,7 +500,7 @@ with st.sidebar:
 total = len(df)
 
 validos = (
-    df["Classificacao_Exibicao"] == "VÃ¡lido"
+    df["Classificacao_Exibicao"] == "Válido"
 ).sum()
 
 parciais = (
@@ -513,14 +513,14 @@ erros = (
 
 
 st.markdown(
-    '<h3 class="section-title">VisÃ£o geral da base</h3>',
+    '<h3 class="section-title">Visão geral da base</h3>',
     unsafe_allow_html=True
 )
 
 col1, col2, col3, col4 = st.columns(4)
 
 indicadores = [
-    (col1, "Total de imÃ³veis", total),
+    (col1, "Total de imóveis", total),
     (col2, "Cadastros vÃ¡lidos", validos),
     (col3, "Cadastros parciais", parciais),
     (col4, "Registros com erro", erros)
@@ -547,7 +547,7 @@ for coluna, titulo, valor in indicadores:
 st.divider()
 
 st.markdown(
-    '<h3 class="section-title">Localize seu imÃ³vel</h3>',
+    '<h3 class="section-title">Localize seu imóvel</h3>',
     unsafe_allow_html=True
 )
 
@@ -575,7 +575,7 @@ with st.sidebar:
     )
 
     municipio = st.selectbox(
-        "MunicÃ­pio",
+        "Município",
         municipios
     )
 
@@ -613,7 +613,7 @@ with st.sidebar:
     )
 
     tipo = st.selectbox(
-        "Tipo de imÃ³vel",
+        "Tipo de imóvel",
         tipos
     )
 
@@ -628,14 +628,14 @@ with st.sidebar:
     )
 
     situacoes = [
-        "VÃ¡lidos e parciais",
-        "Somente vÃ¡lidos",
+        "Válidos e parciais",
+        "Somente válidos",
         "Somente parciais",
         "Todos, incluindo erros"
     ]
 
     situacao = st.selectbox(
-        "ClassificaÃ§Ã£o do cadastro",
+        "Classificação do cadastro",
         situacoes
     )
 
@@ -683,18 +683,18 @@ if categoria_modalidade != "Todas":
     ]
 
 
-if situacao == "VÃ¡lidos e parciais":
+if situacao == "Válidos e parciais":
 
     resultado = resultado[
         resultado["Classificacao_Exibicao"].isin(
-            ["VÃ¡lido", "Parcial"]
+            ["Válido", "Parcial"]
         )
     ]
 
 elif situacao == "Somente vÃ¡lidos":
 
     resultado = resultado[
-        resultado["Classificacao_Exibicao"] == "VÃ¡lido"
+        resultado["Classificacao_Exibicao"] == "Válido"
     ]
 
 elif situacao == "Somente parciais":
@@ -709,7 +709,7 @@ elif situacao == "Somente parciais":
 # ==========================================================
 
 pesquisa = st.text_input(
-    "Pesquisar por endereÃ§o, cÃ³digo, processo ou palavra-chave",
+    "Pesquisar por endereço, código, processo ou palavra-chave",
     placeholder="Ex.: apartamento, BrasÃ­lia, 235138..."
 )
 
@@ -766,13 +766,13 @@ st.markdown(
 total_resultados = len(resultado)
 
 st.write(
-    f"**{numero_formatado(total_resultados)} imÃ³veis encontrados**"
+    f"**{numero_formatado(total_resultados)} imóveis encontrados**"
 )
 
 
 if resultado.empty:
 
-    st.info("Nenhum imÃ³vel corresponde aos filtros selecionados.")
+    st.info("Nenhum imóvel corresponde aos filtros selecionados.")
 
 else:
 
@@ -791,7 +791,7 @@ else:
     ).encode("utf-8-sig")
 
     st.download_button(
-        "ðŸ“¥ Baixar resultados da pesquisa",
+        "📥 Baixar resultados da pesquisa",
         data=csv_resultado,
         file_name="resultado_leiloes.csv",
         mime="text/csv"
@@ -811,7 +811,7 @@ else:
     if total_paginas > 1:
 
         pagina = st.selectbox(
-            "PÃ¡gina de resultados",
+            "Página de resultados",
             list(range(1, total_paginas + 1))
         )
 
@@ -824,9 +824,9 @@ else:
     resultados_pagina = resultado.iloc[inicio:fim]
 
     st.caption(
-        f"Exibindo {inicio + 1} atÃ© "
+        f"Exibindo {inicio + 1} até "
         f"{min(fim, total_resultados)} "
-        f"de {numero_formatado(total_resultados)} imÃ³veis."
+        f"de {numero_formatado(total_resultados)} imóveis."
     )
 
     # ------------------------------------------------------
@@ -859,7 +859,7 @@ else:
 
     with col_marcar:
         st.button(
-            "Selecionar todos desta p?gina",
+            "Selecionar todos nesta página",
             key=f"abir_marcar_pagina_{pagina}",
             on_click=_marcar_pagina_abir,
             use_container_width=True
@@ -867,7 +867,7 @@ else:
 
     with col_limpar:
         st.button(
-            "Limpar sele??o desta p?gina",
+            "Limpar seleção desta página",
             key=f"abir_limpar_pagina_{pagina}",
             on_click=_limpar_pagina_abir,
             use_container_width=True
@@ -884,7 +884,7 @@ else:
             with col_esquerda:
 
                 st.checkbox(
-                    "Selecionar este im?vel para o relat?rio",
+                    "Selecionar este imóvel para o relatório",
                     key=chave_selecao
                 )
 
@@ -895,7 +895,7 @@ else:
 
                 st.markdown(
                     f"**{mostrar_valor(registro['Tipo_Imovel'])}**"
-                    f" â€” {mostrar_valor(registro['Municipio'])}/"
+                    f" — {mostrar_valor(registro['Municipio'])}/"
                     f"{mostrar_valor(registro['Estado'])}"
                 )
 
@@ -913,7 +913,7 @@ else:
                 )
 
                 st.write(
-                    f"**CÃ³digo:** {mostrar_valor(registro['Codigo_Imovel'])}"
+                    f"**Código:** {mostrar_valor(registro['Codigo_Imovel'])}"
                 )
 
             with col_direita:
@@ -937,7 +937,7 @@ else:
                 if link.startswith(("http://", "https://")):
 
                     st.link_button(
-                        "Abrir anÃºncio",
+                        "Abrir anúncio",
                         link,
                         use_container_width=True
                     )
@@ -961,7 +961,7 @@ else:
     st.divider()
 
     with st.expander(
-        "\U0001F4CA Relat\u00f3rios Inteligentes ? financeiro e geogr\u00e1fico",
+        "\U0001F4CA Relatórios Inteligentes — financeiro e geográfico",
         expanded=False
     ):
 
@@ -1031,7 +1031,7 @@ else:
     st.divider()
 
     st.markdown(
-        '<h3 class="section-title">Ficha completa do imÃ³vel</h3>',
+        '<h3 class="section-title">Ficha completa do imóvel</h3>',
         unsafe_allow_html=True
     )
 
@@ -1061,7 +1061,7 @@ else:
         )
 
     selecionado = st.selectbox(
-        "Selecione um imÃ³vel para visualizar todos os detalhes",
+        "Selecione um imóvel para visualizar todos os detalhes",
         opcoes_imoveis
     )
 
@@ -1088,15 +1088,15 @@ else:
             )
 
             st.write(
-                f"**CÃ³digo do imÃ³vel:** {mostrar_valor(registro['Codigo_Imovel'])}"
+                f"**Código do imóvel:** {mostrar_valor(registro['Codigo_Imovel'])}"
             )
 
             st.write(
-                f"**CÃ³digo do leilÃ£o:** {mostrar_valor(registro['Codigo_Leilao'])}"
+                f"**Código do leilÃ£o:** {mostrar_valor(registro['Codigo_Leilao'])}"
             )
 
             st.write(
-                f"**NÃºmero do lote:** {mostrar_valor(registro['Numero_Lote'])}"
+                f"**Número do lote:** {mostrar_valor(registro['Numero_Lote'])}"
             )
 
             st.write(
@@ -1104,7 +1104,7 @@ else:
             )
 
             st.write(
-                f"**MunicÃ­pio:** {mostrar_valor(registro['Municipio'])}"
+                f"**Município:** {mostrar_valor(registro['Municipio'])}"
             )
 
             st.write(
@@ -1122,19 +1122,19 @@ else:
             )
 
             st.write(
-                f"**Primeira praÃ§a:** {mostrar_valor(registro['Valor_Primeira_Praca'])}"
+                f"**Primeira praça:** {mostrar_valor(registro['Valor_Primeira_Praca'])}"
             )
 
             st.write(
-                f"**Data da primeira praÃ§a:** {mostrar_valor(registro['Data_Primeira_Praca'])}"
+                f"**Data da primeira praça:** {mostrar_valor(registro['Data_Primeira_Praca'])}"
             )
 
             st.write(
-                f"**Segunda praÃ§a:** {mostrar_valor(registro['Valor_Segunda_Praca'])}"
+                f"**Segunda praça:** {mostrar_valor(registro['Valor_Segunda_Praca'])}"
             )
 
             st.write(
-                f"**Data da segunda praÃ§a:** {mostrar_valor(registro['Data_Segunda_Praca'])}"
+                f"**Data da segunda praça:** {mostrar_valor(registro['Data_Segunda_Praca'])}"
             )
 
             st.write(
@@ -1146,17 +1146,17 @@ else:
             )
 
             st.write(
-                f"**Ãrea do terreno:** {mostrar_valor(registro['Area_Terreno'])}"
+                f"**Área do terreno:** {mostrar_valor(registro['Area_Terreno'])}"
             )
 
             st.write(
-                f"**Ãrea construÃ­da:** {mostrar_valor(registro['Area_Construida'])}"
+                f"**Área construída:** {mostrar_valor(registro['Area_Construida'])}"
             )
 
-        with st.expander("InformaÃ§Ãµes adicionais"):
+        with st.expander("Informações adicionais"):
 
             st.write(
-                f"**MatrÃ­cula:** {mostrar_valor(registro['Matricula'])}"
+                f"**Matrícula:** {mostrar_valor(registro['Matricula'])}"
             )
 
             st.write(
@@ -1164,15 +1164,15 @@ else:
             )
 
             st.write(
-                f"**OcupaÃ§Ã£o:** {mostrar_valor(registro['Ocupacao'])}"
+                f"**Ocupação:** {mostrar_valor(registro['Ocupacao'])}"
             )
 
             st.write(
-                f"**SituaÃ§Ã£o da extraÃ§Ã£o:** {mostrar_valor(registro['Situacao_Extracao'])}"
+                f"**Situação da extração:** {mostrar_valor(registro['Situacao_Extracao'])}"
             )
 
             st.write(
-                f"**ClassificaÃ§Ã£o:** {mostrar_valor(registro['Classificacao'])}"
+                f"**Classificação:** {mostrar_valor(registro['Classificacao'])}"
             )
 
             st.write(
@@ -1185,7 +1185,7 @@ else:
         if link.startswith(("http://", "https://")):
 
             st.link_button(
-                "ðŸ”— Abrir anÃºncio original do imÃ³vel",
+                "🔗 Abrir anúncio original do imóvel",
                 link,
                 use_container_width=True
             )
@@ -1205,8 +1205,8 @@ st.markdown("""
     font-size:13px;
 ">
     <strong>ABIR TI</strong><br>
-    InteligÃªncia em LeilÃµes ImobiliÃ¡rios<br><br>
-    PÃ¡gina desenvolvida por Petercley
+    InteligÃªncia em Leilões Imobiliários<br><br>
+    Página desenvolvida por Petercley
 </div>
 """, unsafe_allow_html=True)
 
