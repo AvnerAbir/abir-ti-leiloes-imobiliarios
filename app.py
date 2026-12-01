@@ -1055,9 +1055,9 @@ else:
         if incluir_geografia:
             st.info(
                 "A pesquisa geográfica será limitada aos primeiros "
-                "20 imóveis selecionados, em raio de 20 km do ponto geocodificado. "
-                "Criminalidade e desastres só serão exibidos se houver dados espaciais compatíveis; "
-                "estatísticas municipais não serão atribuídas ao entorno."
+                "Equipamentos e serviços públicos próximos serão pesquisados em até 5 km, "
+                "quando houver endereço ou bairro localizável. "
+                "Segurança pública e Defesa Civil permanecem como estatísticas municipais."
             )
 
     # Botão fora do expander para permanecer visível em qualquer estado da seção.
