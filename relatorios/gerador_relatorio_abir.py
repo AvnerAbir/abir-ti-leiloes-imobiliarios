@@ -26,7 +26,7 @@ PASTA_PROJETO = Path(__file__).resolve().parents[1]
 PASTA_CACHE = PASTA_PROJETO / "relatorios" / "cache_geografico"
 PASTA_CACHE.mkdir(parents=True, exist_ok=True)
 CACHE = PASTA_CACHE / "osm_cache.json"
-USER_AGENT = "ABIR-TI-Relatorios/1.0 (ABIR TI)"
+USER_AGENT = "ABIR-TI-Relatorios/1.0 (+https://github.com/AvnerAbir/abir-ti-leiloes-imobiliarios)"
 _ULTIMA_CONSULTA_NOMINATIM = 0.0
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 OVERPASS = "https://overpass-api.de/api/interpreter"
