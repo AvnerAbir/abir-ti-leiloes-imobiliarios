@@ -184,14 +184,16 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         p1 = _numero(row.get("Valor_Primeira_Praca"))
         p2 = _numero(row.get("Valor_Segunda_Praca"))
         referencia = lance if lance is not None else (p1 if p1 is not None else p2)
-        if av and av > 0:
+        if referencia is not None:
+            ofertas.append(referencia)
+        if av is not None and av > 0:
             avaliacoes.append(av)
             if referencia is not None:
-                ofertas.append(referencia)
-                descontos.append((av-referencia)/av*100)
+                descontos.append((av - referencia) / av * 100)
     doc.add_paragraph(f"Imóveis analisados: {len(registros)}")
     doc.add_paragraph(f"Imóveis com avaliação numérica: {len(avaliacoes)}")
-    doc.add_paragraph(f"Imóveis com preço de referência comparável: {len(descontos)}")
+    doc.add_paragraph(f"Imóveis com preço de referência numérico: {len(ofertas)}")
+    doc.add_paragraph(f"Imóveis com avaliação e preço de referência comparáveis: {len(descontos)}")
     if descontos:
         doc.add_paragraph(f"Deságio médio indicativo: {sum(descontos)/len(descontos):.2f}%")
         doc.add_paragraph(f"Deságio mediano indicativo: {sorted(descontos)[len(descontos)//2]:.2f}%")
@@ -203,7 +205,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
     # INTEGRACAO GEOGRAFICA ABIR TI
     correspondencias = {}
     import sqlite3
-    banco_geo = Path('relatorios/base_geografica.db')
+    banco_geo = PASTA_PROJETO / 'relatorios' / 'base_geografica.db'
     if banco_geo.exists():
         try:
             with sqlite3.connect(banco_geo) as con:
@@ -217,12 +219,12 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
     pontos_por_imovel = {}
     try:
         import sqlite3
-        with sqlite3.connect('relatorios/base_geografica.db') as con:
+        with sqlite3.connect(PASTA_PROJETO / 'relatorios' / 'base_geografica.db') as con:
             dados_poi = con.execute("SELECT codigo_imovel, categoria, nome, distancia_m FROM pontos_interesse_proximidade_go WHERE nome IS NOT NULL AND TRIM(nome) <> '' AND LOWER(TRIM(nome)) NOT IN ('nan','none','null') ORDER BY codigo_imovel, categoria, distancia_m").fetchall()
         for cod, categoria, nome, distancia in dados_poi:
             pontos_por_imovel.setdefault(str(cod), []).append((categoria, nome, distancia))
     except Exception as erro:
-        print(f'AVISO: pontos de interesse n?o carregados: {erro}')
+        print(f'AVISO: pontos de interesse não carregados: {erro}')
     for i, row in enumerate(registros, 1):
         doc.add_heading(f"Imóvel {i:03d} — código {_texto(row.get('Codigo_Imovel'))}", level=2)
         adicionar_indicadores_economicos(doc, row, cache_economico)
@@ -231,24 +233,24 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         codigo_poi = _texto(row.get('Codigo_Imovel'))
         pontos_proximos = pontos_por_imovel.get(codigo_poi, [])
         if pontos_proximos:
-            doc.add_paragraph('Pontos de interesse pr?ximos ? refer?ncia aproximada da via')
+            doc.add_paragraph('Pontos de interesse próximos — referência aproximada da via')
             for categoria_poi, nome_poi, distancia_poi in pontos_proximos:
-                doc.add_paragraph(f'{categoria_poi}: {nome_poi} ? aproximadamente {distancia_poi} m')
+                doc.add_paragraph(f'{categoria_poi}: {nome_poi} — aproximadamente {distancia_poi} m')
         else:
-            doc.add_paragraph('Pontos de interesse pr?ximos: sem correspond?ncia calculada para este im?vel.')
+            doc.add_paragraph('Pontos de interesse próximos: sem correspondência calculada para este imóvel.')
         codigo_geo = _texto(row.get('Codigo_Imovel'))
         referencia_geo = correspondencias.get(codigo_geo)
         estado_geo = _texto(row.get('Estado')).strip().upper()
         if referencia_geo:
             municipio_geo, logradouro_geo, via_osm, classificacao_geo = referencia_geo
-            doc.add_paragraph('Refer?ncia geogr?fica: IBGE + OpenStreetMap')
+            doc.add_paragraph('Referência geográfica: IBGE + OpenStreetMap')
             doc.add_paragraph(f'Logradouro no cadastro: {logradouro_geo}')
             doc.add_paragraph(f'Via correspondente no OpenStreetMap: {via_osm}')
-            doc.add_paragraph('Precis?o: logradouro identificado; coordenada exata do im?vel n?o confirmada.')
-        elif estado_geo in ('GO', 'GOIAS', 'GOI?S'):
-            doc.add_paragraph('Refer?ncia geogr?fica: logradouro n?o identificado na base consultada.')
+            doc.add_paragraph('Precisão: logradouro identificado; coordenada exata do imóvel não confirmada.')
+        elif estado_geo in ('GO', 'GOIAS', 'GOIÁS'):
+            doc.add_paragraph('Referência geográfica: logradouro não identificado na base consultada.')
         else:
-            doc.add_paragraph('Refer?ncia geogr?fica deste estado ainda n?o processada.')
+            doc.add_paragraph('Referência geográfica deste estado ainda não processada.')
         doc.add_paragraph(f"Origem/modalidade: {_texto(row.get('Site_Origem'))} / {_texto(row.get('Modalidade'))}")
         doc.add_paragraph(f"Avaliação: {_moeda(row.get('Valor_Avaliacao'))} | 1ª praça: {_moeda(row.get('Valor_Primeira_Praca'))} | 2ª praça: {_moeda(row.get('Valor_Segunda_Praca'))} | Lance inicial: {_moeda(row.get('Lance_Inicial'))}")
         av = _numero(row.get("Valor_Avaliacao"))
