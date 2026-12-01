@@ -94,6 +94,10 @@ def conectar():
         )
     """)
     con.execute("CREATE INDEX IF NOT EXISTS idx_seg_municipio ON seguranca_municipio(uf, municipio)")
+    # Migração compatível: mantém bancos já existentes e acrescenta o código IBGE.
+    colunas_desastres = {r[1] for r in con.execute("PRAGMA table_info(desastres_municipio)")}
+    if "codigo_ibge" not in colunas_desastres:
+        con.execute("ALTER TABLE desastres_municipio ADD COLUMN codigo_ibge TEXT")
     con.execute("CREATE INDEX IF NOT EXISTS idx_des_municipio ON desastres_municipio(uf, municipio, ano)")
     con.commit()
     return con
@@ -173,97 +177,135 @@ def _col_val(row, cols, *terms):
     c = _achar(cols, *terms)
     return row.get(c) if c else None
 
+def _data_atlas(valor):
+    """Converte datas do Atlas (dd/mm/aaaa ou ISO) em ano inteiro."""
+    if valor is None or str(valor).strip() in ("", "nan", "None"):
+        return None
+    data = pd.to_datetime(str(valor).strip(), dayfirst=True, errors="coerce")
+    if pd.isna(data):
+        return None
+    ano = int(data.year)
+    return ano if 1991 <= ano <= 2100 else None
+
+def _numero_atlas(valor):
+    """Lê números brasileiros e números decimais sem multiplicar por 100."""
+    if valor is None:
+        return None
+    texto = str(valor).strip().replace("R$", "").replace(" ", "")
+    if texto.lower() in ("", "-", "nan", "none", "null"):
+        return None
+    if "," in texto:
+        texto = texto.replace(".", "").replace(",", ".")
+    try:
+        return float(texto)
+    except (TypeError, ValueError):
+        return None
+
 def importar_atlas(arquivo: Path):
-    """Importa CSV oficial do Atlas; suporta CSV separado por ponto e vírgula."""
+    """Importa o CSV consolidado oficial do Atlas (valores corrigidos)."""
     agora = datetime.now().isoformat(timespec="seconds")
     fonte = "MIDR/Atlas Digital de Desastres"
     url = ATLAS_DOWNLOADS
     con = conectar()
     inseridos = 0
-    # A base oficial é grande; leitura em blocos evita carregar tudo na memória.
-    for encoding in ("utf-8-sig", "latin1"):
-        try:
-            with arquivo.open("r", encoding=encoding, newline="") as f:
-                amostra = f.read(8192)
-                f.seek(0)
-                delimitador = ";" if amostra.count(";") >= amostra.count(",") else ","
-                leitor = csv.DictReader(f, delimiter=delimitador)
-                if not leitor.fieldnames:
-                    raise RuntimeError("CSV do Atlas sem cabeçalho.")
-                cols = _get_colunas(leitor.fieldnames)
-                c_mun = _achar(cols, "municipio")
-                c_uf = _achar(cols, "uf", "estado")
-                c_data = _achar(cols, "data_evento", "data_ocorrencia", "data_do_evento")
-                c_tipo = _achar(cols, "descricao_tipologia", "tipologia", "desastre", "tipo")
-                if not all((c_mun, c_uf, c_data)):
-                    raise RuntimeError("Cabeçalho do Atlas não reconhecido. "
-                                       f"Município={c_mun}, UF={c_uf}, data={c_data}. "
-                                       "Colunas: " + ", ".join(leitor.fieldnames))
-                # Não apagar a versão anterior até validar e inserir a nova.
-                lote = []
-                por_ano = {}
-                for row in leitor:
-                    municipio = str(row.get(c_mun, "") or "").strip()
-                    uf = str(row.get(c_uf, "") or "").strip().upper()
-                    data_raw = str(row.get(c_data, "") or "").strip()
-                    if not municipio or municipio.lower() in ("nan", "não informado", "nao informado") or len(uf) != 2:
-                        continue
-                    data_evento = pd.to_datetime(data_raw, dayfirst=True, errors="coerce")
-                    if pd.isna(data_evento):
-                        data_evento = pd.to_datetime(data_raw, yearfirst=True, errors="coerce")
-                    if pd.isna(data_evento) or not 1991 <= int(data_evento.year) <= 2025:
-                        continue
-                    ano = int(data_evento.year)
-                    def num(*terms):
-                        return _numero(_col_val(row, cols, *terms))
-                    lote.append((
-                        uf, municipio, ano,
-                        str(row.get(c_tipo, "") or "").strip() if c_tipo else "",
-                        num("dh_mortos", "mortos", "obitos"),
-                        num("dh_feridos", "feridos"),
-                        num("dh_enfermos", "enfermos"),
-                        num("dh_desabrigados", "desabrigados"),
-                        num("dh_desalojados", "desalojados"),
-                        num("dh_outros_afetados", "outros_afetados", "afetados"),
-                        num("dm_valor_danos_materiais", "valor_danos_materiais", "danos_materiais", "valor_danos", "prejuizos"),
-                        fonte, url, agora
-                    ))
-                    por_ano[ano] = por_ano.get(ano, 0) + 1
-                    if len(lote) >= 5000:
+    try:
+        erro_cabecalho = None
+        for encoding in ("utf-8-sig", "latin1"):
+            try:
+                with arquivo.open("r", encoding=encoding, newline="") as f:
+                    amostra = f.read(16384)
+                    f.seek(0)
+                    delimitador = ";" if amostra.count(";") >= amostra.count(",") else ","
+                    leitor = csv.DictReader(f, delimiter=delimitador)
+                    if not leitor.fieldnames:
+                        raise RuntimeError("CSV do Atlas sem cabeçalho.")
+                    cols = _get_colunas(leitor.fieldnames)
+
+                    # Nomes publicados na base consolidada 2026 do MIDR.
+                    c_mun = _achar(cols, "nome_municipio", "municipio")
+                    c_uf = _achar(cols, "sigla_uf", "uf")
+                    c_ibge = _achar(cols, "cod_ibge_mun", "codigo_ibge", "cod_ibge", "ibge")
+                    c_data = _achar(cols, "data_evento", "data")
+                    c_tipo = _achar(cols, "descricao_tipologia", "tipo_desastre", "desastre")
+                    c_mortos = _achar(cols, "dh_mortos", "mortos", "obitos")
+                    c_feridos = _achar(cols, "dh_feridos", "feridos")
+                    c_enfermos = _achar(cols, "dh_enfermos", "enfermos")
+                    c_desabrigados = _achar(cols, "dh_desabrigados", "desabrigados")
+                    c_desalojados = _achar(cols, "dh_desalojados", "desalojados")
+                    c_afetados = _achar(cols, "dh_outros_afetados", "outros_afetados", "afetados")
+                    c_danos = _achar(cols, "dm_valor_danos_materiais", "valor_danos_materiais", "danos_materiais", "valor_danos")
+                    if not all((c_mun, c_uf, c_data)):
+                        raise RuntimeError(
+                            "Cabeçalho do Atlas não reconhecido. Colunas recebidas: "
+                            + ", ".join(map(str, leitor.fieldnames))
+                        )
+
+                    # Só substitui os dados antigos depois que o novo CSV foi
+                    # aberto e teve o cabeçalho validado. Tudo ocorre na mesma
+                    # transação, para permitir rollback em caso de falha.
+                    con.execute("DELETE FROM desastres_municipio WHERE fonte=?", (fonte,))
+                    lote = []
+                    for row in leitor:
+                        municipio = str(row.get(c_mun, "") or "").strip()
+                        uf = str(row.get(c_uf, "") or "").strip().upper()
+                        ano = _data_atlas(row.get(c_data))
+                        if not municipio or municipio.lower() in ("nan", "não informado", "nao informado") or len(uf) != 2 or not ano:
+                            continue
+
+                        def num(col):
+                            return _numero_atlas(row.get(col)) if col else None
+
+                        codigo_raw = str(row.get(c_ibge, "") or "").strip() if c_ibge else ""
+                        codigo_ibge = re.sub(r"\D", "", codigo_raw) or None
+                        tipo = str(row.get(c_tipo, "") or "").strip() if c_tipo else ""
+                        lote.append((
+                            uf, municipio, ano, tipo, num(c_mortos), num(c_feridos),
+                            num(c_enfermos), num(c_desabrigados), num(c_desalojados),
+                            num(c_afetados), num(c_danos), fonte, url, agora, codigo_ibge
+                        ))
+                        if len(lote) >= 5000:
+                            con.executemany("""
+                                INSERT INTO desastres_municipio
+                                (uf,municipio,ano,tipo_desastre,mortos,feridos,enfermos,
+                                 desabrigados,desalojados,outros_afetados,valor_danos,
+                                 fonte,url_fonte,coletado_em,codigo_ibge)
+                                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                            """, lote)
+                            inseridos += len(lote)
+                            lote.clear()
+                    if lote:
                         con.executemany("""
                             INSERT INTO desastres_municipio
-                            (uf,municipio,ano,tipo_desastre,mortos,feridos,enfermos,desabrigados,desalojados,outros_afetados,valor_danos,fonte,url_fonte,coletado_em)
-                            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                            (uf,municipio,ano,tipo_desastre,mortos,feridos,enfermos,
+                             desabrigados,desalojados,outros_afetados,valor_danos,
+                             fonte,url_fonte,coletado_em,codigo_ibge)
+                            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                         """, lote)
                         inseridos += len(lote)
-                        lote.clear()
-                if lote:
-                    con.executemany("""
-                        INSERT INTO desastres_municipio
-                        (uf,municipio,ano,tipo_desastre,mortos,feridos,enfermos,desabrigados,desalojados,outros_afetados,valor_danos,fonte,url_fonte,coletado_em)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                    """, lote)
-                    inseridos += len(lote)
-                if inseridos == 0:
-                    raise RuntimeError("Nenhum registro válido do Atlas encontrado; base anterior preservada.")
-                # Mantém somente os registros recém-importados desta fonte.
-                con.execute("""
-                    DELETE FROM desastres_municipio
-                    WHERE fonte=? AND rowid NOT IN (
-                        SELECT rowid FROM desastres_municipio
-                        WHERE fonte=? ORDER BY rowid DESC LIMIT ?
-                    )
-                """, (fonte, fonte, inseridos))
-                break
-        except UnicodeDecodeError:
-            continue
-    if not inseridos:
+                    break
+            except UnicodeDecodeError as exc:
+                erro_cabecalho = exc
+                continue
+
+        if not inseridos:
+            raise RuntimeError(
+                "O CSV foi lido, mas nenhum registro municipal válido foi importado. "
+                "Verifique Data_Evento, Nome_Municipio e Sigla_UF."
+            )
+        _registrar(
+            con, fonte, url, "1991-2025 (base consolidada MIDR)",
+            inseridos,
+            detalhe=(
+                "CSV oficial de valores corrigidos; ano extraído de Data_Evento; "
+                "município identificado por nome, UF e código IBGE quando disponível."
+            )
+        )
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
         con.close()
-        raise RuntimeError("Nenhum registro municipal do Atlas foi importado.")
-    _registrar(con, fonte, url, "1991-atualização disponível na fonte", inseridos,
-               detalhe="Atlas histórico municipal; valores monetários e impactos devem ser interpretados conforme manual oficial.")
-    con.commit()
-    con.close()
     return inseridos
 
 def atualizar_bases(anos_sinesp=(2026,), incluir_atlas=True):
