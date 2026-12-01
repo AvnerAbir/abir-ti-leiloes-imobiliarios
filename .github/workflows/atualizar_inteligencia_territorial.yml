@@ -41,13 +41,19 @@ jobs:
           python - <<'PY'
           import sqlite3
           from pathlib import Path
+          import py_compile
+          py_compile.compile("relatorios/inteligencia_territorial.py", doraise=True)
           p=Path("relatorios/base_inteligencia_territorial.db")
           if not p.exists():
               raise SystemExit("O atualizador não criou o banco territorial.")
           with sqlite3.connect(p) as con:
+              totais={}
               for t in ("seguranca_municipio","desastres_municipio","atualizacoes_fontes"):
                   n=con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+                  totais[t]=n
                   print(f"{t}: {n}")
+              if totais["seguranca_municipio"] == 0 and totais["desastres_municipio"] == 0:
+                  raise SystemExit("Nenhuma linha oficial foi importada; não publicar banco vazio.")
           PY
       - name: Publicar base territorial
         run: |
