@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import json
+import shutil
 import re
 import sqlite3
 import unicodedata
@@ -22,6 +24,7 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "relatorios" / "dados_territoriais"
 DB_PATH = ROOT / "relatorios" / "base_inteligencia_territorial.db"
+DB_GZ_PATH = ROOT / "relatorios" / "base_inteligencia_territorial.db.gz"
 ATLAS_DOWNLOADS = "https://atlasdigital.mdr.gov.br/paginas/downloads.xhtml"
 SINESP_LISTA = "https://www.gov.br/mj/pt-br/assuntos/sua-seguranca/seguranca-publica/estatistica/download/dnsp-base-de-dados"
 SINESP_TEMPLATE = "https://www.gov.br/mj/pt-br/assuntos/sua-seguranca/seguranca-publica/estatistica/download/dnsp-base-de-dados/bancovde-{ano}.xlsx/@@download/file"
@@ -54,7 +57,15 @@ def _achar(colunas, *termos):
                 return original
     return None
 
+def _preparar_banco():
+    """Restaura a base compactada do repositório quando necessário."""
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if not DB_PATH.exists() and DB_GZ_PATH.exists():
+        with gzip.open(DB_GZ_PATH, "rb") as origem, DB_PATH.open("wb") as destino:
+            shutil.copyfileobj(origem, destino, length=1024 * 1024)
+
 def conectar():
+    _preparar_banco()
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(DB_PATH)
     con.execute("""
