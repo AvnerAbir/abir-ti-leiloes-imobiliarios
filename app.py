@@ -802,7 +802,7 @@ else:
     # PAGINACAO
     # ------------------------------------------------------
 
-    por_pagina = 10
+    por_pagina = 20
 
     total_paginas = math.ceil(
         total_resultados / por_pagina
@@ -812,7 +812,8 @@ else:
 
         pagina = st.selectbox(
             "Página de resultados",
-            list(range(1, total_paginas + 1))
+            list(range(1, total_paginas + 1)),
+            key="pagina_resultados_abir"
         )
 
     else:
@@ -830,30 +831,71 @@ else:
     )
 
     # ------------------------------------------------------
-    # CARTOES DOS IMOVEIS
+    # SELECAO PERSISTENTE ENTRE PAGINAS
     # ------------------------------------------------------
 
-    def _chave_selecao_abir(registro, indice):
-        codigo = str(registro.get("Codigo_Imovel", "")).strip()
-        codigo = codigo.replace(" ", "_")
-        return f"abir_selecionar_{codigo or 'sem_codigo'}_{indice}"
+    if "abir_imoveis_selecionados" not in st.session_state:
+        st.session_state["abir_imoveis_selecionados"] = set()
 
-    chaves_selecao_pagina = []
+    def _id_imovel_abir(registro):
+        link = str(registro.get("Link", "")).strip()
+        if link and link.lower() not in ("nan", "none"):
+            identificador = link
+        else:
+            partes = [
+                registro.get("Site_Origem", ""),
+                registro.get("Codigo_Imovel", ""),
+                registro.get("Estado", ""),
+                registro.get("Municipio", ""),
+                registro.get("Endereco", "")
+            ]
+            identificador = "|".join(
+                str(parte).strip() for parte in partes
+            )
+        return hashlib.sha1(
+            identificador.encode("utf-8")
+        ).hexdigest()
 
+    def _chave_selecao_abir(registro, indice=None):
+        return "abir_selecionar_" + _id_imovel_abir(registro)
+
+    itens_pagina = []
     for indice_resultado, registro in resultados_pagina.iterrows():
-        chave = _chave_selecao_abir(registro, indice_resultado)
-        chaves_selecao_pagina.append(chave)
-
+        identificador = _id_imovel_abir(registro)
+        chave = _chave_selecao_abir(registro)
+        itens_pagina.append((identificador, chave))
         if chave not in st.session_state:
-            st.session_state[chave] = False
+            st.session_state[chave] = (
+                identificador in st.session_state["abir_imoveis_selecionados"]
+            )
+
+    def _atualizar_selecao_abir(identificador, chave):
+        selecionados = set(
+            st.session_state.get("abir_imoveis_selecionados", set())
+        )
+        if st.session_state.get(chave, False):
+            selecionados.add(identificador)
+        else:
+            selecionados.discard(identificador)
+        st.session_state["abir_imoveis_selecionados"] = selecionados
 
     def _marcar_pagina_abir():
-        for chave in chaves_selecao_pagina:
+        selecionados = set(
+            st.session_state.get("abir_imoveis_selecionados", set())
+        )
+        for identificador, chave in itens_pagina:
+            selecionados.add(identificador)
             st.session_state[chave] = True
+        st.session_state["abir_imoveis_selecionados"] = selecionados
 
     def _limpar_pagina_abir():
-        for chave in chaves_selecao_pagina:
+        selecionados = set(
+            st.session_state.get("abir_imoveis_selecionados", set())
+        )
+        for identificador, chave in itens_pagina:
+            selecionados.discard(identificador)
             st.session_state[chave] = False
+        st.session_state["abir_imoveis_selecionados"] = selecionados
 
     col_marcar, col_limpar = st.columns(2)
 
@@ -875,7 +917,8 @@ else:
 
     for indice_resultado, registro in resultados_pagina.iterrows():
 
-        chave_selecao = _chave_selecao_abir(registro, indice_resultado)
+        identificador = _id_imovel_abir(registro)
+        chave_selecao = _chave_selecao_abir(registro)
 
         with st.container(border=True):
 
@@ -885,7 +928,9 @@ else:
 
                 st.checkbox(
                     "Selecionar este imóvel para o relatório",
-                    key=chave_selecao
+                    key=chave_selecao,
+                    on_change=_atualizar_selecao_abir,
+                    args=(identificador, chave_selecao)
                 )
 
 
@@ -947,15 +992,16 @@ else:
     # RELATORIOS INTELIGENTES ABIR TI
     # ------------------------------------------------------
 
-    indices_selecionados = [
-        indice
-        for indice, linha in resultado.iterrows()
-        if st.session_state.get(
-            _chave_selecao_abir(linha, indice), False
-        )
-    ]
+    ids_selecionados = st.session_state.get(
+        "abir_imoveis_selecionados", set()
+    )
 
-    dados_selecionados = resultado.loc[indices_selecionados].copy()
+    mascara_selecionados = resultado.apply(
+        lambda linha: _id_imovel_abir(linha) in ids_selecionados,
+        axis=1
+    )
+
+    dados_selecionados = resultado.loc[mascara_selecionados].copy()
     quantidade_selecionada = len(dados_selecionados)
 
     st.divider()
