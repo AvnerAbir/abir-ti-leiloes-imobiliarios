@@ -162,67 +162,83 @@ def _distancia_m(lat1, lon1, lat2, lon2):
 
 
 def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = 1500):
-    chave = f"geoapify_places:{lat:.5f}:{lon:.5f}:{raio_m}"
+    """Consulta pontos de interesse no OpenStreetMap."""
+    api_key = _geoapify_api_key()
+    provedor = "Geoapify Places" if api_key else "Overpass / OpenStreetMap"
+    chave = "poi:v2:%s:%.5f:%.5f:%s" % (provedor, lat, lon, raio_m)
     if chave in cache:
         return cache[chave]
-    api_key = _geoapify_api_key()
-    if not api_key:
-        return {
-            "erro": "Consulta de pontos de interesse aguardando configuração da chave GEOAPIFY_API_KEY.",
-            "itens": []
-        }
     try:
-        resposta = requests.get(
-            "https://api.geoapify.com/v2/places",
-            params={
-                "categories": ",".join([
-                    "education.school", "education.college", "education.university",
-                    "healthcare.hospital", "healthcare.clinic", "healthcare.pharmacy",
-                    "commercial.supermarket", "commercial.shopping_mall",
-                    "public_transport.bus"
-                ]),
-                "filter": f"circle:{lon},{lat},{raio_m}",
-                "bias": f"proximity:{lon},{lat}",
-                "limit": 100,
-                "lang": "pt",
-                "apiKey": api_key
-            },
-            headers={"Accept": "application/json", "User-Agent": USER_AGENT},
-            timeout=35
-        )
-        resposta.raise_for_status()
-        dados = resposta.json()
-        achados = []
-        for feature in dados.get("features", []):
-            props = feature.get("properties", {})
-            tipo = (props.get("categories") or ["serviço"])[0]
-            nome = props.get("name") or props.get("address_line1") or tipo
-            distancia = props.get("distance")
-            if distancia is None:
-                coords = feature.get("geometry", {}).get("coordinates", [])
-                if len(coords) >= 2:
+        if api_key:
+            resposta = requests.get(
+                "https://api.geoapify.com/v2/places",
+                params={
+                    "categories": "education.school,education.college,healthcare.hospital,healthcare.clinic,healthcare.pharmacy,commercial.supermarket,public_transport.bus,leisure.park",
+                    "filter": "circle:%s,%s,%s" % (lon, lat, raio_m),
+                    "limit": 100, "apiKey": api_key
+                },
+                headers={"User-Agent": USER_AGENT}, timeout=35
+            )
+            resposta.raise_for_status()
+            achados = []
+            for item in resposta.json().get("features", []):
+                p = item.get("properties", {})
+                coords = item.get("geometry", {}).get("coordinates", [])
+                if len(coords) < 2:
+                    continue
+                tipo = (p.get("categories") or ["serviço"])[0].split(".")[-1]
+                distancia = p.get("distance")
+                if distancia is None:
                     distancia = _distancia_m(lat, lon, float(coords[1]), float(coords[0]))
-            achados.append({
-                "nome": nome,
-                "tipo": tipo,
-                "distancia_m": round(float(distancia)) if distancia is not None else None,
-                "endereco": props.get("formatted") or props.get("address_line2", "")
-            })
-        achados.sort(key=lambda x: x["distancia_m"] if x["distancia_m"] is not None else 10**9)
-        resultado = {
-            "itens": achados,
-            "raio_m": raio_m,
-            "fonte": "Geoapify Places / OpenStreetMap",
-            "data_consulta": datetime.now().isoformat(timespec="seconds")
-        }
+                achados.append({"nome": p.get("name") or p.get("address_line1") or tipo,
+                                "tipo": tipo, "distancia_m": round(float(distancia))})
+        else:
+            tags = [
+                ("amenity", "school|kindergarten|college|university|hospital|clinic|doctors|dentist|pharmacy|bank|police|fuel|bus_station"),
+                ("shop", "supermarket|convenience|mall"),
+                ("leisure", "park|playground|sports_centre"),
+                ("highway", "bus_stop")
+            ]
+            partes = []
+            for chave_tag, valores in tags:
+                partes.append('nwr(around:%s,%s,%s)["%s"~"^(%s)$"];' % (raio_m, lat, lon, chave_tag, valores))
+            consulta = "[out:json][timeout:35];(" + "".join(partes) + ");out center tags 100;"
+            resposta = requests.post(
+                OVERPASS, data={"data": consulta},
+                headers={"User-Agent": USER_AGENT}, timeout=50
+            )
+            resposta.raise_for_status()
+            achados = []
+            vistos = set()
+            for item in resposta.json().get("elements", []):
+                p = item.get("tags", {})
+                centro = item.get("center", {})
+                la = item.get("lat", centro.get("lat"))
+                lo = item.get("lon", centro.get("lon"))
+                if la is None or lo is None:
+                    continue
+                tipo = p.get("amenity") or p.get("shop") or p.get("leisure") or p.get("highway") or "serviço"
+                nome = p.get("name") or p.get("brand") or tipo.replace("_", " ").title()
+                ident = (nome.casefold(), round(float(la), 5), round(float(lo), 5))
+                if ident in vistos:
+                    continue
+                vistos.add(ident)
+                achados.append({"nome": nome, "tipo": tipo,
+                                "distancia_m": round(_distancia_m(lat, lon, float(la), float(lo)))})
+        achados.sort(key=lambda x: x["distancia_m"])
+        resultado = {"itens": achados, "raio_m": raio_m,
+                     "fonte": provedor + " / OpenStreetMap",
+                     "data_consulta": datetime.now().isoformat(timespec="seconds")}
         cache[chave] = resultado
         _cache_salvar(cache)
         return resultado
     except requests.HTTPError as exc:
         status = exc.response.status_code if exc.response is not None else "desconhecido"
-        return {"erro": f"Geoapify Places recusou a consulta (HTTP {status}).", "itens": []}
-    except Exception as exc:
-        return {"erro": f"Consulta de pontos de interesse Geoapify indisponível: {exc.__class__.__name__}", "itens": []}
+        return {"erro": "%s recusou a consulta (HTTP %s)." % (provedor, status), "itens": []}
+    except requests.RequestException as exc:
+        return {"erro": "Falha de conexão com %s: %s." % (provedor, exc.__class__.__name__), "itens": []}
+
+
 
 def enriquecer_geografia(imovel: dict, cache: dict, consultar: bool = True):
     endereco = ", ".join(x for x in [
