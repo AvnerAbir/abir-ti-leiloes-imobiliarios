@@ -214,7 +214,7 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = RAIO_AN
             resposta = requests.get(
                 "https://api.geoapify.com/v2/places",
                 params={
-                    "categories": "education.school,education.college,healthcare.hospital,healthcare.clinic,healthcare.pharmacy,commercial.supermarket,public_transport.bus,leisure.park",
+                    "categories": "education.school,education.college,healthcare.hospital,healthcare.clinic,healthcare.pharmacy,commercial.supermarket,commercial.shopping_mall,leisure.park,public_transport.bus,public_transport.train",
                     "filter": "circle:%s,%s,%s" % (lon, lat, raio_m),
                     "limit": LIMITE_POIS_OSM, "apiKey": api_key
                 },
