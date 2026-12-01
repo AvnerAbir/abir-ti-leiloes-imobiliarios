@@ -35,7 +35,7 @@ def localizar_municipio(municipio, uf, cache):
     chave = f"ibge_municipio:{normalizar(municipio)}:{uf}"
     if chave in cache:
         return cache[chave]
-    resposta = requests.get(URL_LOCALIDADES, params={"nome": municipio}, timeout=25)
+    resposta = requests.get(URL_LOCALIDADES, params={"nome": municipio}, timeout=6)
     resposta.raise_for_status()
     for item in resposta.json():
         regiao = item.get("microrregiao") or {}
@@ -54,7 +54,7 @@ def buscar_pib(codigo, cache):
     chave = f"ibge_pib_municipal:{codigo}"
     if chave in cache:
         return cache[chave]
-    resposta = requests.get(f"{URL_SIDRA}/n6/{codigo}/v/37/p/last", timeout=30)
+    resposta = requests.get(f"{URL_SIDRA}/n6/{codigo}/v/37/p/last", timeout=6)
     resposta.raise_for_status()
     dados = resposta.json()
     resultado = None
