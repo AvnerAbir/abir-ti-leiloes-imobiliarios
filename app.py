@@ -1008,7 +1008,7 @@ else:
 
     with st.expander(
         "\U0001F4CA Relatórios Inteligentes — financeiro e geográfico",
-        expanded=False
+        expanded=True
     ):
 
         st.write(
