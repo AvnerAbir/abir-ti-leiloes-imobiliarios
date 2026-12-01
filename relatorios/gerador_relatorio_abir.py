@@ -87,17 +87,24 @@ def _geoapify_api_key():
         return ""
 
 
-def geocodificar(endereco_completo: str, cache: dict):
-    """Geoapify quando configurada; caso contrário, Nominatim/OSM."""
-    chave_cache = "geo:osm:v2:" + _chave(endereco_completo)
+def geocodificar(endereco_completo: str, cache: dict, consultas: list[str] | None = None):
+    """Busca progressivamente endereço, rua, bairro e município no Nominatim."""
+    consultas = consultas or [endereco_completo]
+    consultas = list(dict.fromkeys(x.strip() for x in consultas if x and x.strip()))
+    chave_cache = "geo:osm:v3:" + "|".join(_chave(x) for x in consultas)
     if chave_cache in cache:
         return cache[chave_cache]
+
     api_key = _geoapify_api_key()
+    melhor = None
+    precisao_ordem = {"endereco": 4, "rua": 3, "bairro": 2, "municipio": 1}
+
     try:
+        # Mantém Geoapify como primeira opção se houver chave configurada.
         if api_key:
             resposta = requests.get(
                 "https://api.geoapify.com/v1/geocode/search",
-                params={"text": endereco_completo, "format": "geojson",
+                params={"text": consultas[0], "format": "geojson",
                         "filter": "countrycode:br", "lang": "pt",
                         "limit": 1, "apiKey": api_key},
                 headers={"Accept": "application/json", "User-Agent": USER_AGENT},
@@ -105,51 +112,79 @@ def geocodificar(endereco_completo: str, cache: dict):
             )
             resposta.raise_for_status()
             features = resposta.json().get("features", [])
-            if not features:
-                cache[chave_cache] = None
-                _cache_salvar(cache)
-                return None
-            feature = features[0]
-            props = feature.get("properties", {})
-            coords = feature.get("geometry", {}).get("coordinates", [])
-            if len(coords) < 2:
-                return None
-            resultado = {"lat": float(props.get("lat", coords[1])),
-                         "lon": float(props.get("lon", coords[0])),
-                         "display_name": props.get("formatted", ""),
-                         "provedor": "Geoapify"}
-        else:
-            global _ULTIMA_CONSULTA_NOMINATIM
+            if features:
+                feature = features[0]
+                props = feature.get("properties", {})
+                coords = feature.get("geometry", {}).get("coordinates", [])
+                if len(coords) >= 2:
+                    resultado = {
+                        "lat": float(props.get("lat", coords[1])),
+                        "lon": float(props.get("lon", coords[0])),
+                        "display_name": props.get("formatted", ""),
+                        "provedor": "Geoapify / OpenStreetMap",
+                        "precisao": "endereco" if props.get("housenumber") else (
+                            "rua" if props.get("street") else (
+                                "bairro" if props.get("suburb") or props.get("neighbourhood") else "municipio"
+                            )
+                        )
+                    }
+                    cache[chave_cache] = resultado
+                    _cache_salvar(cache)
+                    return resultado
+
+        global _ULTIMA_CONSULTA_NOMINATIM
+        for consulta in consultas:
             espera = 1.1 - (time.time() - _ULTIMA_CONSULTA_NOMINATIM)
             if espera > 0:
                 time.sleep(espera)
             resposta = requests.get(
                 NOMINATIM,
-                params={"q": endereco_completo, "format": "jsonv2",
-                        "addressdetails": 1, "countrycodes": "br", "limit": 1},
+                params={"q": consulta, "format": "jsonv2",
+                        "addressdetails": 1, "countrycodes": "br", "limit": 3},
                 headers={"Accept": "application/json", "User-Agent": USER_AGENT},
                 timeout=30
             )
             _ULTIMA_CONSULTA_NOMINATIM = time.time()
             resposta.raise_for_status()
-            resultados = resposta.json()
-            if not resultados:
-                cache[chave_cache] = None
-                _cache_salvar(cache)
-                return None
-            item = resultados[0]
-            resultado = {"lat": float(item["lat"]), "lon": float(item["lon"]),
-                         "display_name": item.get("display_name", ""),
-                         "provedor": "Nominatim / OpenStreetMap"}
-        cache[chave_cache] = resultado
+            for item in resposta.json():
+                addr = item.get("address", {})
+                tipo = str(item.get("type", "")).lower()
+                addresstype = str(item.get("addresstype", "")).lower()
+                if addr.get("house_number") or addresstype == "house" or tipo == "house":
+                    precisao = "endereco"
+                elif addr.get("road") or addresstype in {"road", "residential", "street"}:
+                    precisao = "rua"
+                elif (addr.get("suburb") or addr.get("neighbourhood") or addr.get("quarter")
+                      or addresstype in {"suburb", "neighbourhood", "quarter"}):
+                    precisao = "bairro"
+                elif addr.get("city") or addr.get("town") or addr.get("village") or addresstype in {"city", "town", "village"}:
+                    precisao = "municipio"
+                else:
+                    continue
+                candidato = {
+                    "lat": float(item["lat"]), "lon": float(item["lon"]),
+                    "display_name": item.get("display_name", ""),
+                    "provedor": "Nominatim / OpenStreetMap",
+                    "precisao": precisao
+                }
+                if melhor is None or precisao_ordem[precisao] > precisao_ordem[melhor["precisao"]]:
+                    melhor = candidato
+            if melhor and melhor["precisao"] in {"endereco", "rua"}:
+                break
+
+        if melhor:
+            cache[chave_cache] = melhor
+            _cache_salvar(cache)
+            return melhor
+        cache[chave_cache] = None
         _cache_salvar(cache)
-        return resultado
+        return None
     except requests.HTTPError as exc:
         status = exc.response.status_code if exc.response is not None else "desconhecido"
-        nome = "Geoapify" if api_key else "Nominatim"
+        nome = "Geoapify/Nominatim" if api_key else "Nominatim"
         return {"erro": f"{nome} recusou a consulta (HTTP {status})."}
     except requests.RequestException as exc:
-        nome = "Geoapify" if api_key else "Nominatim"
+        nome = "Geoapify/Nominatim" if api_key else "Nominatim"
         return {"erro": f"Falha de conexão com {nome}: {exc.__class__.__name__}."}
 
 def _distancia_m(lat1, lon1, lat2, lon2):
@@ -241,23 +276,62 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = 1500):
 
 
 def enriquecer_geografia(imovel: dict, cache: dict, consultar: bool = True):
-    endereco = ", ".join(x for x in [
-        _texto(imovel.get("Endereco")) if _texto(imovel.get("Endereco")) != "Não informado" else "",
-        _texto(imovel.get("Bairro")) if _texto(imovel.get("Bairro")) != "Não informado" else "",
-        _texto(imovel.get("Municipio")) if _texto(imovel.get("Municipio")) != "Não informado" else "",
-        _texto(imovel.get("Estado")) if _texto(imovel.get("Estado")) != "Não informado" else "",
-        "Brasil"
-    ] if x)
+    rua_original = _texto(imovel.get("Endereco"))
+    bairro = _texto(imovel.get("Bairro"))
+    municipio = _texto(imovel.get("Municipio"))
+    estado = _texto(imovel.get("Estado"))
+    endereco = ", ".join(x for x in [rua_original, bairro, municipio, estado, "Brasil"]
+                         if x and x != "Não informado")
+
     if not consultar:
         return {"endereco_consultado": endereco, "status": "Pesquisa geográfica não solicitada", "itens": []}
-    geo = geocodificar(endereco, cache)
+
+    # Tenta endereço completo, depois a rua sem número, depois bairro e município.
+    rua_sem_numero = re.sub(
+        r"(?i)(?:,?\s*(?:n[ºo.]?|número)\s*)?\s+\d+[A-Za-z]?(?:\s*[-/]\s*\w+)?(?=\s*(?:,|$))",
+        "", rua_original
+    ).strip(" ,")
+    consultas = []
+    if rua_original != "Não informado":
+        consultas.append(", ".join(x for x in [rua_original, bairro, municipio, estado, "Brasil"] if x and x != "Não informado"))
+    if rua_sem_numero and rua_sem_numero.casefold() != rua_original.casefold():
+        consultas.append(", ".join(x for x in [rua_sem_numero, bairro, municipio, estado, "Brasil"] if x and x != "Não informado"))
+    if bairro != "Não informado":
+        consultas.append(", ".join(x for x in [bairro, municipio, estado, "Brasil"] if x and x != "Não informado"))
+    if municipio != "Não informado":
+        consultas.append(", ".join(x for x in [municipio, estado, "Brasil"] if x and x != "Não informado"))
+
+    geo = geocodificar(endereco, cache, consultas)
     if not geo:
-        return {"endereco_consultado": endereco, "status": "Endereço não localizado com precisão suficiente", "itens": []}
+        return {
+            "endereco_consultado": endereco,
+            "status": "Não foi possível localizar o endereço, a rua, o bairro ou o município nas consultas cartográficas.",
+            "nivel_localizado": "nenhum", "itens": []
+        }
     if geo.get("erro"):
         return {"endereco_consultado": endereco, "status": geo["erro"], "itens": []}
-    entorno = pesquisar_entorno(geo["lat"], geo["lon"], cache)
-    return {"endereco_consultado": endereco, "status": "Localização aproximada encontrada", "mapa": geo.get("display_name", ""), **entorno}
 
+    precisao = geo.get("precisao", "municipio")
+    rotulos = {
+        "endereco": "Endereço localizado pelo cadastro cartográfico (número não necessariamente confirmado em campo)",
+        "rua": "Rua localizada; número do imóvel não localizado",
+        "bairro": "Rua não localizada; bairro identificado",
+        "municipio": "Rua e bairro não localizados; somente o município foi identificado"
+    }
+    # Não consulta POIs em centroide municipal para evitar sugerir proximidade enganosa.
+    if precisao == "municipio":
+        return {
+            "endereco_consultado": endereco, "status": rotulos[precisao],
+            "nivel_localizado": precisao, "mapa": geo.get("display_name", ""),
+            "itens": [], "fonte": geo.get("provedor", "OpenStreetMap")
+        }
+
+    entorno = pesquisar_entorno(geo["lat"], geo["lon"], cache)
+    return {
+        "endereco_consultado": endereco, "status": rotulos[precisao],
+        "nivel_localizado": precisao, "mapa": geo.get("display_name", ""),
+        "referencia_bairro": bairro, "referencia_rua": rua_original, **entorno
+    }
 
 def _add_bullet(doc, texto):
     doc.add_paragraph(texto, style="List Bullet")
@@ -353,7 +427,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         elif estado_geo in ('GO', 'GOIAS', 'GOIÁS'):
             doc.add_paragraph('Referência geográfica: logradouro não identificado na base consultada.')
         else:
-            doc.add_paragraph('Referência geográfica deste estado ainda não processada.')
+            doc.add_paragraph('Sem correspondência histórica na base geográfica; consulte o resultado da pesquisa cartográfica atual abaixo.')
         doc.add_paragraph(f"Origem/modalidade: {_texto(row.get('Site_Origem'))} / {_texto(row.get('Modalidade'))}")
         doc.add_paragraph(f"Avaliação: {_moeda(row.get('Valor_Avaliacao'))} | 1ª praça: {_moeda(row.get('Valor_Primeira_Praca'))} | 2ª praça: {_moeda(row.get('Valor_Segunda_Praca'))} | Lance inicial: {_moeda(row.get('Lance_Inicial'))}")
         av = _numero(row.get("Valor_Avaliacao"))
@@ -369,6 +443,12 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         geo = enriquecer_geografia(row, cache, consultar_geografia and (limite_geografia is None or i <= limite_geografia))
         doc.add_paragraph(f"Endereço pesquisado: {geo.get('endereco_consultado', '')}")
         doc.add_paragraph(f"Resultado da localização: {geo.get('status', 'Não consultado')}")
+        if geo.get('nivel_localizado') == 'bairro':
+            doc.add_paragraph('Atenção: a rua não foi encontrada no cadastro cartográfico. As proximidades abaixo são referências do bairro, não do endereço exato do imóvel.')
+        elif geo.get('nivel_localizado') == 'municipio':
+            doc.add_paragraph('Atenção: a rua e o bairro não foram encontrados. A localização ficou restrita ao município; por isso, não são atribuídas proximidades ao imóvel.')
+        elif geo.get('nivel_localizado') == 'rua':
+            doc.add_paragraph('Atenção: a rua foi identificada, mas o número do imóvel não foi confirmado. As proximidades são referências da via.')
         if geo.get("mapa"):
             doc.add_paragraph(f"Referência cartográfica: {geo['mapa']}")
         itens = geo.get("itens", [])
@@ -392,8 +472,10 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
             doc.add_paragraph("Consulta do entorno indisponível: %s" % geo["erro"])
         elif geo.get("status") == "Localização aproximada encontrada":
             doc.add_paragraph("Nenhum equipamento mapeado no raio de %s m." % geo.get("raio_m", 1500))
+        elif geo.get('nivel_localizado') == 'municipio':
+            doc.add_paragraph('Não foram calculadas proximidades pontuais porque somente o município foi localizado.')
         else:
-            doc.add_paragraph("Endereço não localizado; não foi possível calcular as proximidades.")
+            doc.add_paragraph('Não foi possível localizar endereço, rua ou bairro para calcular proximidades.')
         if i < len(registros):
             doc.add_page_break()
 
