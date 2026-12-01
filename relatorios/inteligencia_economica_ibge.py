@@ -74,21 +74,21 @@ def buscar_pib_per_capita(codigo, cache):
     chave = f"ibge_pib_per_capita:{codigo}"
     if chave in cache:
         return cache[chave]
-    codigo_municipal = str(codigo)[:6]
-    url = f"{URL_INDICADORES}/47001/resultados/{codigo_municipal}"
+    # SIDRA 5964, variável 38: PIB per capita, em reais por habitante.
+    url = f"{URL_SIDRA.replace('/t/5938', '/t/5964')}/n6/{codigo}/v/38/p/last"
     resposta = requests.get(url, timeout=30)
     resposta.raise_for_status()
     dados = resposta.json()
     resultado = None
-    if dados and dados[0].get("res"):
-        serie = dados[0]["res"][0].get("res", {})
-        anos = [ano for ano, valor in serie.items() if str(valor).strip() not in ("", "-", "..", "...")]
-        if anos:
-            ano = max(anos, key=int)
-            resultado = {"ano": ano, "pib_per_capita": float(serie[ano])}
+    for item in dados[1:]:
+        valor = str(item.get("V", "")).strip()
+        if valor in ("", "-", "..", "...", "X"):
+            continue
+        ano = next((str(v) for v in item.values() if re.fullmatch(r"20\\d{2}", str(v))), "Não identificado")
+        resultado = {"ano": ano, "pib_per_capita": float(valor.replace(".", "").replace(",", "."))}
+        break
     cache[chave] = resultado
     return resultado
-
 
 def formatar_numero(valor, casas=2):
     return f"{valor:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
