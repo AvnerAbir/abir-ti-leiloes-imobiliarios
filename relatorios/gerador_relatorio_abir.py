@@ -26,7 +26,8 @@ PASTA_PROJETO = Path(__file__).resolve().parents[1]
 PASTA_CACHE = PASTA_PROJETO / "relatorios" / "cache_geografico"
 PASTA_CACHE.mkdir(parents=True, exist_ok=True)
 CACHE = PASTA_CACHE / "osm_cache.json"
-USER_AGENT = "ABIR-TI-Relatorios/1.0 (relatorios imobiliarios)"
+USER_AGENT = "ABIR-TI-Relatorios/1.0 (ABIR TI)"
+_ULTIMA_CONSULTA_NOMINATIM = 0.0
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 
@@ -87,53 +88,69 @@ def _geoapify_api_key():
 
 
 def geocodificar(endereco_completo: str, cache: dict):
-    chave_cache = "geo:" + _chave(endereco_completo)
+    """Geoapify quando configurada; caso contrário, Nominatim/OSM."""
+    chave_cache = "geo:osm:v2:" + _chave(endereco_completo)
     if chave_cache in cache:
         return cache[chave_cache]
     api_key = _geoapify_api_key()
-    if not api_key:
-        return {
-            "erro": "Geocodificação aguardando configuração da chave GEOAPIFY_API_KEY nos Secrets do Streamlit.",
-            "provedor": "Geoapify"
-        }
     try:
-        resposta = requests.get(
-            "https://api.geoapify.com/v1/geocode/search",
-            params={
-                "text": endereco_completo,
-                "format": "geojson",
-                "filter": "countrycode:br",
-                "lang": "pt",
-                "limit": 1,
-                "apiKey": api_key
-            },
-            headers={"Accept": "application/json", "User-Agent": USER_AGENT},
-            timeout=25
-        )
-        resposta.raise_for_status()
-        dados = resposta.json()
-        features = dados.get("features", []) if isinstance(dados, dict) else []
-        resultado = None
-        if features:
+        if api_key:
+            resposta = requests.get(
+                "https://api.geoapify.com/v1/geocode/search",
+                params={"text": endereco_completo, "format": "geojson",
+                        "filter": "countrycode:br", "lang": "pt",
+                        "limit": 1, "apiKey": api_key},
+                headers={"Accept": "application/json", "User-Agent": USER_AGENT},
+                timeout=25
+            )
+            resposta.raise_for_status()
+            features = resposta.json().get("features", [])
+            if not features:
+                cache[chave_cache] = None
+                _cache_salvar(cache)
+                return None
             feature = features[0]
             props = feature.get("properties", {})
             coords = feature.get("geometry", {}).get("coordinates", [])
-            if len(coords) >= 2:
-                resultado = {
-                    "lat": float(props.get("lat", coords[1])),
-                    "lon": float(props.get("lon", coords[0])),
-                    "display_name": props.get("formatted", ""),
-                    "importance": props.get("rank", {}).get("confidence"),
-                    "provedor": "Geoapify"
-                }
+            if len(coords) < 2:
+                return None
+            resultado = {"lat": float(props.get("lat", coords[1])),
+                         "lon": float(props.get("lon", coords[0])),
+                         "display_name": props.get("formatted", ""),
+                         "provedor": "Geoapify"}
+        else:
+            global _ULTIMA_CONSULTA_NOMINATIM
+            espera = 1.1 - (time.time() - _ULTIMA_CONSULTA_NOMINATIM)
+            if espera > 0:
+                time.sleep(espera)
+            resposta = requests.get(
+                NOMINATIM,
+                params={"q": endereco_completo, "format": "jsonv2",
+                        "addressdetails": 1, "countrycodes": "br", "limit": 1},
+                headers={"Accept": "application/json", "User-Agent": USER_AGENT},
+                timeout=30
+            )
+            _ULTIMA_CONSULTA_NOMINATIM = time.time()
+            resposta.raise_for_status()
+            resultados = resposta.json()
+            if not resultados:
+                cache[chave_cache] = None
+                _cache_salvar(cache)
+                return None
+            item = resultados[0]
+            resultado = {"lat": float(item["lat"]), "lon": float(item["lon"]),
+                         "display_name": item.get("display_name", ""),
+                         "provedor": "Nominatim / OpenStreetMap"}
         cache[chave_cache] = resultado
         _cache_salvar(cache)
         return resultado
     except requests.HTTPError as exc:
         status = exc.response.status_code if exc.response is not None else "desconhecido"
-        return {"erro": f"Geoapify recusou a consulta (HTTP {status}).", "provedor": "Geoapify"}
-    except Exception as exc:
-        return {"erro": f"Falha na geocodificação Geoapify: {exc.__class__.__name__}", "provedor": "Geoapify"}
+        nome = "Geoapify" if api_key else "Nominatim"
+        return {"erro": f"{nome} recusou a consulta (HTTP {status})."}
+    except requests.RequestException as exc:
+        nome = "Geoapify" if api_key else "Nominatim"
+        return {"erro": f"Falha de conexão com {nome}: {exc.__class__.__name__}."}
 
 def _distancia_m(lat1, lon1, lat2, lon2):
     raio = 6371000
