@@ -1071,11 +1071,11 @@ else:
         try:
             from relatorios.gerador_relatorio_abir import gerar_relatorio
 
-            with st.spinner("Gerando relatório inteligente... Isso pode levar alguns minutos."):
+            with st.spinner("Gerando o Word com consultas geográficas rápidas e limitadas..."):
                 arquivo_docx = gerar_relatorio(
                     dados_selecionados,
                     consultar_geografia=incluir_geografia,
-                    limite_geografia=20 if incluir_geografia else None
+                    limite_geografia=10 if incluir_geografia else None
                 )
 
             st.success("Relatório gerado com sucesso!")
