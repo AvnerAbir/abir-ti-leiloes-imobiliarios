@@ -61,9 +61,22 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add relatorios/base_inteligencia_territorial.db
+          python - <<'PY'
+          import gzip
+          import shutil
+          from pathlib import Path
+          origem = Path("relatorios/base_inteligencia_territorial.db")
+          destino = Path("relatorios/base_inteligencia_territorial.db.gz")
+          with origem.open("rb") as src, gzip.open(destino, "wb", compresslevel=9) as dst:
+              shutil.copyfileobj(src, dst, length=1024 * 1024)
+          print(f"Base compactada: {destino.stat().st_size / (1024*1024):.2f} MB")
+          if destino.stat().st_size >= 100 * 1024 * 1024:
+              raise SystemExit("A base compactada ainda excede o limite de 100 MB do GitHub.")
+          origem.unlink()
+          PY
+          git add relatorios/base_inteligencia_territorial.db.gz
           if ! git diff --cached --quiet; then
-            git commit -m "Atualiza bases oficiais de segurança e desastres"
+            git commit -m "Atualiza bases oficiais territoriais compactadas"
             git push
           else
             echo "Base sem alterações."
