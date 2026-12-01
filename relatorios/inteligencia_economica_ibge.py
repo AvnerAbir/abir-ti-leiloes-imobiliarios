@@ -62,7 +62,7 @@ def buscar_pib(codigo, cache):
         valor = str(item.get("V", "")).strip()
         if valor in ("", "-", "..", "...", "X"):
             continue
-        ano = next((str(v) for v in item.values() if re.fullmatch(r"20\\d{2}", str(v))), "Não identificado")
+        ano = next((str(v) for v in item.values() if re.fullmatch(r"20\d{2}", str(v))), "Não identificado")
         numero = float(valor.replace(".", "").replace(",", "."))
         resultado = {"ano": ano, "pib_mil_reais": numero}
         break
