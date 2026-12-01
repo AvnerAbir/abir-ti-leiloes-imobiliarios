@@ -99,7 +99,7 @@ def buscar_pib_per_capita(codigo, cache):
                 continue
             anos_validos = sorted(
                 (ano for ano, valor in valores.items()
-                 if re.fullmatch(r"20\\d{2}", str(ano))
+                 if re.fullmatch(r"20\d{2}", str(ano))
                  and str(valor).strip() not in ("", "-", "..", "...", "X")),
                 reverse=True
             )
