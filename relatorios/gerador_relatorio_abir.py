@@ -377,7 +377,9 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
                 "Educação": {"school", "college", "university"},
                 "Saúde": {"hospital", "clinic", "doctors", "pharmacy"},
                 "Comércio": {"supermarket", "convenience", "mall"},
-                "Transporte": {"ponto de ônibus", "transporte público"},
+                "Transporte": {"ponto de ônibus", "transporte público", "bus_stop", "bus_station", "station", "tram_stop"},
+                "Serviços": {"bank", "police", "fuel"},
+                "Lazer": {"park", "playground", "sports_centre", "pitch"},
             }
             for rotulo, tipos in grupos.items():
                 grupo = [x for x in itens if x["tipo"] in tipos]
