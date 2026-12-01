@@ -1040,36 +1040,36 @@ else:
                 "estatísticas municipais não serão atribuídas ao entorno."
             )
 
-        if st.button(
-            "Gerar relat\u00f3rio Word",
-            key="gerar_relatorio_abir",
-            disabled=quantidade_selecionada == 0 or quantidade_selecionada > 100
-        ):
+    # Botão fora do expander para permanecer visível em qualquer estado da seção.
+    st.markdown("### Gerar arquivo")
+    if st.button(
+        "Gerar relatório Word",
+        key="gerar_relatorio_abir_v2",
+        disabled=quantidade_selecionada == 0 or quantidade_selecionada > 100,
+        use_container_width=True
+    ):
+        try:
+            from relatorios.gerador_relatorio_abir import gerar_relatorio
 
-            try:
-                from relatorios.gerador_relatorio_abir import gerar_relatorio
-
-                with st.spinner("Gerando relat\u00f3rio inteligente..."):
-                    arquivo_docx = gerar_relatorio(
-                        dados_selecionados,
-                        consultar_geografia=incluir_geografia,
-                        limite_geografia=20 if incluir_geografia else None
-                    )
-
-                st.success("Relat\u00f3rio gerado com sucesso!")
-
-                st.download_button(
-                    "\U0001F4E5 Baixar relat\u00f3rio Word",
-                    data=arquivo_docx,
-                    file_name="relatorio_inteligencia_abir.docx",
-                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    key="download_relatorio_abir"
+            with st.spinner("Gerando relatório inteligente... Isso pode levar alguns minutos."):
+                arquivo_docx = gerar_relatorio(
+                    dados_selecionados,
+                    consultar_geografia=incluir_geografia,
+                    limite_geografia=20 if incluir_geografia else None
                 )
 
-            except Exception as exc:
-                st.error(
-                    f"N\u00e3o foi poss\u00edvel gerar o relat\u00f3rio: {exc}"
-                )
+            st.success("Relatório gerado com sucesso!")
+            st.download_button(
+                "📥 Baixar relatório Word",
+                data=arquivo_docx,
+                file_name="relatorio_inteligencia_abir.docx",
+                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                key="download_relatorio_abir_v2",
+                use_container_width=True
+            )
+        except Exception as exc:
+            st.error(f"Não foi possível gerar o relatório: {type(exc).__name__}: {exc}")
+            st.exception(exc)
 
     # ------------------------------------------------------
     # FICHA COMPLETA
