@@ -7,6 +7,7 @@ criminalidade, risco hidrológico ou situação urbanística.
 from __future__ import annotations
 
 import json
+import os
 import math
 import re
 import time
@@ -72,50 +73,66 @@ def _chave(endereco):
     return re.sub(r"\s+", " ", endereco.casefold()).strip()
 
 
-def geocodificar(endereco_completo: str, cache: dict):
-    chave = "geo:" + _chave(endereco_completo)
-    if chave in cache:
-        return cache[chave]
+def _geoapify_api_key():
+    """Lê a chave sem gravá-la no código ou no repositório."""
+    chave = os.environ.get("GEOAPIFY_API_KEY", "").strip()
+    if chave:
+        return chave
     try:
-        r = requests.get(
-            NOMINATIM,
-            params={"q": endereco_completo, "format": "jsonv2", "limit": 1, "addressdetails": 1},
-            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+        import streamlit as st
+        return str(st.secrets.get("GEOAPIFY_API_KEY", "")).strip()
+    except Exception:
+        return ""
+
+
+def geocodificar(endereco_completo: str, cache: dict):
+    chave_cache = "geo:" + _chave(endereco_completo)
+    if chave_cache in cache:
+        return cache[chave_cache]
+    api_key = _geoapify_api_key()
+    if not api_key:
+        return {
+            "erro": "Geocodificação aguardando configuração da chave GEOAPIFY_API_KEY nos Secrets do Streamlit.",
+            "provedor": "Geoapify"
+        }
+    try:
+        resposta = requests.get(
+            "https://api.geoapify.com/v1/geocode/search",
+            params={
+                "text": endereco_completo,
+                "format": "geojson",
+                "filter": "countrycode:br",
+                "lang": "pt",
+                "limit": 1,
+                "apiKey": api_key
+            },
+            headers={"Accept": "application/json", "User-Agent": USER_AGENT},
             timeout=25
         )
-        if r.status_code in (403, 429, 629):
-            # Não repetir automaticamente chamadas a um serviço que bloqueou o aplicativo.
-            erro = {
-                "erro": f"Nominatim bloqueou/limitou o acesso (HTTP {r.status_code}). Geocodificação automática suspensa; usar provedor alternativo ou solicitar revisão ao administrador do serviço.",
-                "status_http": r.status_code,
-                "data_consulta": datetime.now().isoformat(timespec="seconds")
-            }
-            cache[chave] = erro
-            _cache_salvar(cache)
-            return erro
-        r.raise_for_status()
-        try:
-            itens = r.json()
-        except ValueError:
-            erro = {
-                "erro": f"Resposta inválida do Nominatim (HTTP {r.status_code}); geocodificação não concluída.",
-                "status_http": r.status_code,
-                "data_consulta": datetime.now().isoformat(timespec="seconds")
-            }
-            cache[chave] = erro
-            _cache_salvar(cache)
-            return erro
+        resposta.raise_for_status()
+        dados = resposta.json()
+        features = dados.get("features", []) if isinstance(dados, dict) else []
         resultado = None
-        if itens:
-            item = itens[0]
-            resultado = {"lat": float(item["lat"]), "lon": float(item["lon"]), "display_name": item.get("display_name", ""), "importance": item.get("importance")}
-        cache[chave] = resultado
+        if features:
+            feature = features[0]
+            props = feature.get("properties", {})
+            coords = feature.get("geometry", {}).get("coordinates", [])
+            if len(coords) >= 2:
+                resultado = {
+                    "lat": float(props.get("lat", coords[1])),
+                    "lon": float(props.get("lon", coords[0])),
+                    "display_name": props.get("formatted", ""),
+                    "importance": props.get("rank", {}).get("confidence"),
+                    "provedor": "Geoapify"
+                }
+        cache[chave_cache] = resultado
         _cache_salvar(cache)
-        time.sleep(1.1)  # política de uso do Nominatim: no máximo 1 req/s
         return resultado
+    except requests.HTTPError as exc:
+        status = exc.response.status_code if exc.response is not None else "desconhecido"
+        return {"erro": f"Geoapify recusou a consulta (HTTP {status}).", "provedor": "Geoapify"}
     except Exception as exc:
-        return {"erro": f"Geocodificação indisponível: {exc.__class__.__name__}"}
-
+        return {"erro": f"Falha na geocodificação Geoapify: {exc.__class__.__name__}", "provedor": "Geoapify"}
 
 def _distancia_m(lat1, lon1, lat2, lon2):
     raio = 6371000
@@ -127,41 +144,67 @@ def _distancia_m(lat1, lon1, lat2, lon2):
 
 
 def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = 1500):
-    chave = f"osm:{lat:.5f}:{lon:.5f}:{raio_m}"
+    chave = f"geoapify_places:{lat:.5f}:{lon:.5f}:{raio_m}"
     if chave in cache:
         return cache[chave]
-    query = f'''[out:json][timeout:35];
-    (node(around:{raio_m},{lat},{lon})[amenity~"^(school|college|university|hospital|clinic|doctors|pharmacy)$"];
-     way(around:{raio_m},{lat},{lon})[amenity~"^(school|college|university|hospital|clinic|doctors|pharmacy)$"];
-     relation(around:{raio_m},{lat},{lon})[amenity~"^(school|college|university|hospital|clinic|doctors|pharmacy)$"];
-     node(around:{raio_m},{lat},{lon})[shop~"^(supermarket|convenience|mall)$"];
-     way(around:{raio_m},{lat},{lon})[shop~"^(supermarket|convenience|mall)$"];
-     node(around:{raio_m},{lat},{lon})[highway=bus_stop];
-     node(around:{raio_m},{lat},{lon})[public_transport=platform];);
-    out center tags;'''
+    api_key = _geoapify_api_key()
+    if not api_key:
+        return {
+            "erro": "Consulta de pontos de interesse aguardando configuração da chave GEOAPIFY_API_KEY.",
+            "itens": []
+        }
     try:
-        r = requests.post(OVERPASS, data={"data": query}, headers={"User-Agent": USER_AGENT}, timeout=50)
-        r.raise_for_status()
-        elementos = r.json().get("elements", [])
+        resposta = requests.get(
+            "https://api.geoapify.com/v2/places",
+            params={
+                "categories": ",".join([
+                    "education.school", "education.college", "education.university",
+                    "healthcare.hospital", "healthcare.clinic", "healthcare.pharmacy",
+                    "commercial.supermarket", "commercial.shopping_mall",
+                    "public_transport.bus"
+                ]),
+                "filter": f"circle:{lon},{lat},{raio_m}",
+                "bias": f"proximity:{lon},{lat}",
+                "limit": 100,
+                "lang": "pt",
+                "apiKey": api_key
+            },
+            headers={"Accept": "application/json", "User-Agent": USER_AGENT},
+            timeout=35
+        )
+        resposta.raise_for_status()
+        dados = resposta.json()
         achados = []
-        for el in elementos:
-            tags = el.get("tags", {})
-            centro = el.get("center", {})
-            elat = el.get("lat", centro.get("lat"))
-            elon = el.get("lon", centro.get("lon"))
-            if elat is None or elon is None:
-                continue
-            tipo = tags.get("amenity") or tags.get("shop") or ("ponto de ônibus" if tags.get("highway") == "bus_stop" else "transporte público")
-            nome = tags.get("name") or tags.get("brand") or tags.get("operator") or tipo
-            achados.append({"nome": nome, "tipo": tipo, "distancia_m": round(_distancia_m(lat, lon, float(elat), float(elon))), "endereco": " ".join(filter(None, [tags.get("addr:street"), tags.get("addr:housenumber"), tags.get("addr:suburb")]))})
-        achados.sort(key=lambda x: x["distancia_m"])
-        cache[chave] = {"itens": achados, "raio_m": raio_m, "fonte": "OpenStreetMap/Overpass", "data_consulta": datetime.now().isoformat(timespec="seconds")}
+        for feature in dados.get("features", []):
+            props = feature.get("properties", {})
+            tipo = (props.get("categories") or ["serviço"])[0]
+            nome = props.get("name") or props.get("address_line1") or tipo
+            distancia = props.get("distance")
+            if distancia is None:
+                coords = feature.get("geometry", {}).get("coordinates", [])
+                if len(coords) >= 2:
+                    distancia = _distancia_m(lat, lon, float(coords[1]), float(coords[0]))
+            achados.append({
+                "nome": nome,
+                "tipo": tipo,
+                "distancia_m": round(float(distancia)) if distancia is not None else None,
+                "endereco": props.get("formatted") or props.get("address_line2", "")
+            })
+        achados.sort(key=lambda x: x["distancia_m"] if x["distancia_m"] is not None else 10**9)
+        resultado = {
+            "itens": achados,
+            "raio_m": raio_m,
+            "fonte": "Geoapify Places / OpenStreetMap",
+            "data_consulta": datetime.now().isoformat(timespec="seconds")
+        }
+        cache[chave] = resultado
         _cache_salvar(cache)
-        time.sleep(1.1)  # reduz carga sobre a instância pública do Overpass
-        return cache[chave]
+        return resultado
+    except requests.HTTPError as exc:
+        status = exc.response.status_code if exc.response is not None else "desconhecido"
+        return {"erro": f"Geoapify Places recusou a consulta (HTTP {status}).", "itens": []}
     except Exception as exc:
-        return {"erro": f"Consulta de entorno indisponível: {exc.__class__.__name__}", "itens": []}
-
+        return {"erro": f"Consulta de pontos de interesse Geoapify indisponível: {exc.__class__.__name__}", "itens": []}
 
 def enriquecer_geografia(imovel: dict, cache: dict, consultar: bool = True):
     endereco = ", ".join(x for x in [
