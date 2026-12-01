@@ -34,7 +34,7 @@ OVERPASS_ENDPOINTS = [
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
 ]
-RAIO_ANALISE_M = 20000  # 20 km a partir do ponto geocodificado do imóvel
+RAIO_ANALISE_M = 5000  # entorno próximo: até 5 km do ponto cartográfico
 LIMITE_POIS_OSM = 1000
 
 
@@ -114,7 +114,7 @@ def geocodificar(endereco_completo: str, cache: dict, consultas: list[str] | Non
                         "filter": "countrycode:br", "lang": "pt",
                         "limit": 1, "apiKey": api_key},
                 headers={"Accept": "application/json", "User-Agent": USER_AGENT},
-                timeout=8
+                timeout=(2, 4)
             )
             resposta.raise_for_status()
             features = resposta.json().get("features", [])
@@ -139,7 +139,7 @@ def geocodificar(endereco_completo: str, cache: dict, consultas: list[str] | Non
                     return resultado
 
         global _ULTIMA_CONSULTA_NOMINATIM
-        for consulta in consultas[:2]:
+        for consulta in consultas[:1]:
             espera = 1.1 - (time.time() - _ULTIMA_CONSULTA_NOMINATIM)
             if espera > 0:
                 time.sleep(espera)
@@ -148,7 +148,7 @@ def geocodificar(endereco_completo: str, cache: dict, consultas: list[str] | Non
                 params={"q": consulta, "format": "jsonv2",
                         "addressdetails": 1, "countrycodes": "br", "limit": 3},
                 headers={"Accept": "application/json", "User-Agent": USER_AGENT},
-                timeout=8
+                timeout=(2, 4)
             )
             _ULTIMA_CONSULTA_NOMINATIM = time.time()
             resposta.raise_for_status()
@@ -218,7 +218,7 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = RAIO_AN
                     "filter": "circle:%s,%s,%s" % (lon, lat, raio_m),
                     "limit": LIMITE_POIS_OSM, "apiKey": api_key
                 },
-                headers={"User-Agent": USER_AGENT}, timeout=8
+                headers={"User-Agent": USER_AGENT}, timeout=(2, 4)
             )
             resposta.raise_for_status()
             achados = []
@@ -235,7 +235,7 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = RAIO_AN
                                 "tipo": tipo, "distancia_m": round(float(distancia))})
         else:
             tags = [
-                ("amenity", "school|kindergarten|college|university|hospital|clinic|doctors|dentist|pharmacy|bank|police|fuel|bus_station|marketplace"),
+                ("amenity", "school|kindergarten|college|university|hospital|clinic|doctors|dentist|pharmacy|police|fire_station|courthouse|townhall|post_office|bus_station|marketplace"),
                 ("shop", "supermarket|convenience|mall|department_store"),
                 ("leisure", "park|garden|nature_reserve|playground|sports_centre"),
                 ("highway", "bus_stop"),
@@ -247,11 +247,11 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = RAIO_AN
             consulta = "[out:json][timeout:60];(" + "".join(partes) + ");out center tags " + str(LIMITE_POIS_OSM) + ";"
             resposta = None
             ultimo_erro = None
-            for endpoint in OVERPASS_ENDPOINTS:
+            for endpoint in OVERPASS_ENDPOINTS[:1]:
                 try:
                     tentativa = requests.post(
                         endpoint, data={"data": consulta},
-                        headers={"User-Agent": USER_AGENT}, timeout=(4, 12)
+                        headers={"User-Agent": USER_AGENT}, timeout=(2, 4)
                     )
                     tentativa.raise_for_status()
                     resposta = tentativa
@@ -359,64 +359,6 @@ def _add_bullet(doc, texto):
 
 
 
-def _analisar_edital(row):
-    """Localiza links de edital e tenta extrair texto de PDFs sem bloquear o relatório."""
-    from html.parser import HTMLParser
-    from urllib.parse import urljoin
-    from io import BytesIO
-    links = []
-    for coluna, valor in row.items():
-        if valor and ("edital" in str(coluna).casefold() or "documento" in str(coluna).casefold()):
-            valor = str(valor).strip()
-            if valor.startswith(("http://", "https://")):
-                links.append(valor)
-    pagina = str(row.get("Link", "")).strip()
-    if pagina.startswith(("http://", "https://")):
-        try:
-            resposta = requests.get(pagina, headers={"User-Agent": USER_AGENT}, timeout=(3, 6))
-            resposta.raise_for_status()
-            class ParserLinks(HTMLParser):
-                def __init__(self):
-                    super().__init__()
-                    self.links = []
-                def handle_starttag(self, tag, attrs):
-                    if tag.lower() == "a":
-                        href = dict(attrs).get("href", "")
-                        if href and ("edital" in href.casefold() or ".pdf" in href.casefold()):
-                            self.links.append(urljoin(pagina, href))
-            parser = ParserLinks()
-            parser.feed(resposta.text[:1500000])
-            links.extend(parser.links)
-        except Exception:
-            pass
-    links = list(dict.fromkeys(x for x in links if x.startswith(("http://", "https://"))))[:5]
-    textos = []
-    status = "Nenhum link de edital/documento identificado nos campos ou na página do anúncio."
-    for url in links:
-        try:
-            resposta = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=(3, 8))
-            resposta.raise_for_status()
-            if len(resposta.content) > 12000000:
-                status = "Documento localizado, mas excede 12 MB para extração automática."
-                continue
-            if "pdf" not in resposta.headers.get("Content-Type", "").casefold() and not url.casefold().endswith(".pdf"):
-                continue
-            from pypdf import PdfReader
-            leitor = PdfReader(BytesIO(resposta.content))
-            texto = " ".join((pagina_pdf.extract_text() or "") for pagina_pdf in leitor.pages[:50])
-            texto = " ".join(texto.split())
-            if texto:
-                textos.append((url, texto[:3500]))
-                status = "Texto extraído de PDF acessível."
-            else:
-                status = "PDF localizado, mas sem camada de texto extraível (possível digitalização)."
-        except ImportError:
-            status = "PDF localizado; extração indisponível porque pypdf não está instalado."
-        except Exception:
-            status = "Link identificado, mas o portal não permitiu acesso ou extração automática."
-    return links, textos, status
-
-
 def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int | None = None) -> bytes:
     """Gera relatório DOCX a partir das linhas filtradas no painel."""
     registros = df.fillna("").to_dict(orient="records")
@@ -474,6 +416,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
     for i, row in enumerate(registros, 1):
         doc.add_heading(f"Imóvel {i:03d} — código {_texto(row.get('Codigo_Imovel'))}", level=2)
         adicionar_indicadores_economicos(doc, row, cache_economico)
+        adicionar_indicadores_territoriais(doc, row)
         # Indicadores municipais de segurança/desastres não são repetidos como se fossem dados do raio local.
         doc.add_paragraph(f"{_texto(row.get('Tipo_Imovel'))} | {_texto(row.get('Bairro'))} | {_texto(row.get('Municipio'))}/{_texto(row.get('Estado'))}")
         doc.add_paragraph(f"Endereço: {_texto(row.get('Endereco'))}")
@@ -498,14 +441,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         if av and av > 0 and ref is not None:
             doc.add_paragraph(f"Deságio indicativo sobre a avaliação: {(av-ref)/av*100:.2f}%")
         doc.add_paragraph(f"Ocupação informada na fonte: {_texto(row.get('Ocupacao'))} | Matrícula: {_texto(row.get('Matricula'))}")
-        links_edital, textos_edital, status_edital = _analisar_edital(row)
-        doc.add_heading("Edital e documentos", level=3)
-        doc.add_paragraph(status_edital)
-        for url_edital in links_edital:
-            doc.add_paragraph("Documento: " + url_edital, style="List Bullet")
-        for url_edital, trecho_edital in textos_edital:
-            doc.add_paragraph("Trecho extraído de " + url_edital)
-            doc.add_paragraph(trecho_edital)
+        # O edital não é transcrito no relatório; o anúncio original permanece como referência.
         link = _texto(row.get("Link"))
         if link.startswith("http"):
             doc.add_paragraph(f"Anúncio: {link}")
@@ -515,7 +451,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
             geo = enriquecer_geografia(row, cache, consultar_geografia and (limite_geografia is None or i <= limite_geografia))
             doc.add_paragraph(f"Endereço pesquisado: {geo.get('endereco_consultado', '')}")
             doc.add_paragraph(f"Resultado da localização: {geo.get('status', 'Não consultado')}")
-            doc.add_paragraph("Recorte da pesquisa de proximidade: raio de 20 km a partir do ponto geográfico identificado para este imóvel (área circular aproximada de 1.256,6 km²).")
+            doc.add_paragraph("Pesquisa de equipamentos e serviços em entorno próximo, até 5 km do ponto cartográfico identificado. Distâncias aproximadas em linha reta; não equivalem a tempo de deslocamento.")
             if geo.get('nivel_localizado') == 'bairro':
                 doc.add_paragraph('Atenção: a rua não foi encontrada no cadastro cartográfico. As proximidades abaixo são referências do bairro, não do endereço exato do imóvel.')
             elif geo.get('nivel_localizado') == 'municipio':
@@ -528,7 +464,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
             if itens:
                 doc.add_paragraph("Fonte: OpenStreetMap. Distâncias calculadas em linha reta a partir do ponto geocodificado. A base representa apenas locais cadastrados no OSM; a consulta pode retornar até 1.000 registros e não é um inventário completo.")
                 if geo.get("resultado_pode_ser_parcial"):
-                    doc.add_paragraph("ATENÇÃO: o limite de 1.000 resultados foi atingido. A listagem pode estar incompleta; não deve ser interpretada como inventário de todos os serviços existentes no raio.")
+                    doc.add_paragraph("ATENÇÃO: o limite de resultados da consulta foi atingido. A listagem pode estar incompleta; não deve ser interpretada como inventário de todos os serviços existentes no raio.")
                 grupos = {
                     "Hospitais e unidades de saúde": {"hospital", "clinic", "doctors", "dentist"},
                     "Farmácias": {"pharmacy"},
@@ -537,7 +473,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
                     "Escolas e universidades": {"school", "college", "university", "kindergarten"},
                     "Supermercados e mercados": {"supermarket", "convenience", "marketplace"},
                     "Transporte público": {"ponto de ônibus", "transporte público", "bus_stop", "bus_station", "station", "halt", "tram_stop", "subway_entrance"},
-                    "Serviços públicos": {"bank", "police", "fuel"},
+                    "Serviços públicos": {"police", "fire_station", "courthouse", "townhall", "post_office"},
                 }
                 for rotulo, tipos in grupos.items():
                     grupo = [x for x in itens if x["tipo"] in tipos]
@@ -545,11 +481,11 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
                         nomes = "; ".join(f"{x['nome']} ({x['distancia_m']} m)" for x in grupo[:5])
                         _add_bullet(doc, f"{rotulo}: {nomes}.")
                     else:
-                        _add_bullet(doc, f"{rotulo}: nenhum equipamento desta categoria foi retornado entre os registros consultados do OpenStreetMap no raio de 20 km; isso não prova inexistência.")
+                        _add_bullet(doc, f"{rotulo}: nenhum equipamento desta categoria foi retornado entre os registros consultados do OpenStreetMap em até 5 km do ponto pesquisado; isso não prova inexistência.")
             elif geo.get("erro"):
                 doc.add_paragraph("Consulta do OpenStreetMap indisponível. Não é possível concluir que não existam serviços no entorno. Detalhe técnico: %s" % geo["erro"])
             elif "raio_m" in geo:
-                doc.add_paragraph("A consulta do OpenStreetMap foi concluída, mas não retornou pontos de interesse dentro do raio de 20 km. Isso não comprova inexistência de serviços; significa apenas que nenhum objeto correspondente às categorias pesquisadas foi retornado pela base.")
+                doc.add_paragraph("A consulta do OpenStreetMap foi concluída, mas não retornou pontos de interesse em até 5 km do ponto pesquisado. Isso não comprova inexistência de serviços; significa apenas que nenhum objeto correspondente às categorias pesquisadas foi retornado pela base.")
             elif geo.get('nivel_localizado') == 'municipio':
                 doc.add_paragraph('Não foram calculadas proximidades pontuais porque somente o município foi localizado.')
             else:
@@ -559,7 +495,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
 
     doc.add_heading("3. Conclusão e limitações", level=1)
     if consultar_geografia:
-        doc.add_paragraph("Este relatório organiza os dados existentes na base do ABIR TI e apresenta indicadores financeiros indicativos e pesquisa cartográfica de proximidade, quando disponível. Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Validar edital, matrícula, débitos, ocupação e condições locais antes de qualquer lance.")
+        doc.add_paragraph("Este relatório organiza os dados existentes na base do ABIR TI, indicadores municipais de segurança pública e Defesa Civil, e referências de equipamentos públicos e serviços próximos quando disponíveis. Os dados municipais não representam ocorrências no endereço específico. Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Validar edital, matrícula, débitos, ocupação e condições locais antes de qualquer lance.")
         doc.add_paragraph("Fonte geográfica: OpenStreetMap (Nominatim e Overpass API), quando disponível. Os dados são consultados sob demanda e armazenados em cache local para reduzir chamadas repetidas.")
     else:
         doc.add_paragraph("Este relatório apresenta os dados cadastrais e indicadores econômicos municipais disponíveis. A pesquisa geográfica de endereço e proximidade não foi solicitada e, portanto, não integra este documento. Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Validar edital, matrícula, débitos, ocupação e condições locais antes de qualquer lance.")
