@@ -388,9 +388,12 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
                     _add_bullet(doc, f"{rotulo}: {nomes}.")
                 else:
                     _add_bullet(doc, f"{rotulo}: nenhum equipamento identificado no OpenStreetMap no raio pesquisado; isso não prova inexistência.")
+        elif geo.get("erro"):
+            doc.add_paragraph("Consulta do entorno indisponível: %s" % geo["erro"])
+        elif geo.get("status") == "Localização aproximada encontrada":
+            doc.add_paragraph("Nenhum equipamento mapeado no raio de %s m." % geo.get("raio_m", 1500))
         else:
-            doc.add_paragraph("Não foi possível identificar equipamentos próximos com os dados cartográficos consultados. Não inferir ausência de serviços.")
-        doc.add_paragraph("Limites: OpenStreetMap é uma base colaborativa e pode estar incompleta. Esta consulta não confirma criminalidade, presença de comunidades, histórico de enchentes, risco geológico, qualidade de serviços, distância por rota ou condição específica do imóvel. Esses temas exigem bases oficiais complementares.")
+            doc.add_paragraph("Endereço não localizado; não foi possível calcular as proximidades.")
         if i < len(registros):
             doc.add_page_break()
 
