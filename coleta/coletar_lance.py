@@ -158,7 +158,7 @@ def extrair_valor_praca(texto, numero):
 def extrair_valor_avaliacao(texto, descricao=""):
     """Extrai somente valor associado a um rótulo explícito de avaliação."""
     padrao_valor = re.compile(
-        r"(?:R\\$\\s*)?((?:\\d{1,3}(?:\\.\\d{3})+|\\d+),\\d{2})"
+        r"(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})"
     )
     fontes = [texto or "", descricao or ""]
     rotulos = (
