@@ -106,7 +106,7 @@ def buscar_pib_per_capita(codigo, cache):
             ano = ano.get("id") or ano.get("nome")
         ano_txt = str(ano or "")
         valor_txt = str(valor or "").strip()
-        if re.fullmatch(r"20\\d{2}", ano_txt) and valor_txt not in ("", "-", "..", "...", "X"):
+        if re.fullmatch(r"20\d{2}", ano_txt) and valor_txt not in ("", "-", "..", "...", "X"):
             try:
                 numero = float(valor_txt.replace(".", "").replace(",", "."))
                 candidatos.append((int(ano_txt), numero))
