@@ -358,6 +358,65 @@ def _add_bullet(doc, texto):
     doc.add_paragraph(texto, style="List Bullet")
 
 
+
+def _analisar_edital(row):
+    """Localiza links de edital e tenta extrair texto de PDFs sem bloquear o relatório."""
+    from html.parser import HTMLParser
+    from urllib.parse import urljoin
+    from io import BytesIO
+    links = []
+    for coluna, valor in row.items():
+        if valor and ("edital" in str(coluna).casefold() or "documento" in str(coluna).casefold()):
+            valor = str(valor).strip()
+            if valor.startswith(("http://", "https://")):
+                links.append(valor)
+    pagina = str(row.get("Link", "")).strip()
+    if pagina.startswith(("http://", "https://")):
+        try:
+            resposta = requests.get(pagina, headers={"User-Agent": USER_AGENT}, timeout=(3, 6))
+            resposta.raise_for_status()
+            class ParserLinks(HTMLParser):
+                def __init__(self):
+                    super().__init__()
+                    self.links = []
+                def handle_starttag(self, tag, attrs):
+                    if tag.lower() == "a":
+                        href = dict(attrs).get("href", "")
+                        if href and ("edital" in href.casefold() or ".pdf" in href.casefold()):
+                            self.links.append(urljoin(pagina, href))
+            parser = ParserLinks()
+            parser.feed(resposta.text[:1500000])
+            links.extend(parser.links)
+        except Exception:
+            pass
+    links = list(dict.fromkeys(x for x in links if x.startswith(("http://", "https://"))))[:5]
+    textos = []
+    status = "Nenhum link de edital/documento identificado nos campos ou na página do anúncio."
+    for url in links:
+        try:
+            resposta = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=(3, 8))
+            resposta.raise_for_status()
+            if len(resposta.content) > 12000000:
+                status = "Documento localizado, mas excede 12 MB para extração automática."
+                continue
+            if "pdf" not in resposta.headers.get("Content-Type", "").casefold() and not url.casefold().endswith(".pdf"):
+                continue
+            from pypdf import PdfReader
+            leitor = PdfReader(BytesIO(resposta.content))
+            texto = " ".join((pagina_pdf.extract_text() or "") for pagina_pdf in leitor.pages[:50])
+            texto = " ".join(texto.split())
+            if texto:
+                textos.append((url, texto[:3500]))
+                status = "Texto extraído de PDF acessível."
+            else:
+                status = "PDF localizado, mas sem camada de texto extraível (possível digitalização)."
+        except ImportError:
+            status = "PDF localizado; extração indisponível porque pypdf não está instalado."
+        except Exception:
+            status = "Link identificado, mas o portal não permitiu acesso ou extração automática."
+    return links, textos, status
+
+
 def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int | None = None) -> bytes:
     """Gera relatório DOCX a partir das linhas filtradas no painel."""
     registros = df.fillna("").to_dict(orient="records")
@@ -440,6 +499,14 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         if av and av > 0 and ref is not None:
             doc.add_paragraph(f"Deságio indicativo sobre a avaliação: {(av-ref)/av*100:.2f}%")
         doc.add_paragraph(f"Ocupação informada na fonte: {_texto(row.get('Ocupacao'))} | Matrícula: {_texto(row.get('Matricula'))}")
+        links_edital, textos_edital, status_edital = _analisar_edital(row)
+        doc.add_heading("Edital e documentos", level=3)
+        doc.add_paragraph(status_edital)
+        for url_edital in links_edital:
+            doc.add_paragraph("Documento: " + url_edital, style="List Bullet")
+        for url_edital, trecho_edital in textos_edital:
+            doc.add_paragraph("Trecho extraído de " + url_edital)
+            doc.add_paragraph(trecho_edital)
         link = _texto(row.get("Link"))
         if link.startswith("http"):
             doc.add_paragraph(f"Anúncio: {link}")
