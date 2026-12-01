@@ -206,7 +206,7 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = RAIO_AN
     """Consulta pontos de interesse no OpenStreetMap."""
     api_key = _geoapify_api_key()
     provedor = "Geoapify Places" if api_key else "Overpass / OpenStreetMap"
-    chave = "poi:v3:%s:%.5f:%.5f:%s" % (provedor, lat, lon, raio_m)
+    chave = "poi:v4:%s:%.5f:%.5f:%s" % (provedor, lat, lon, raio_m)
     if chave in cache:
         return cache[chave]
     try:
