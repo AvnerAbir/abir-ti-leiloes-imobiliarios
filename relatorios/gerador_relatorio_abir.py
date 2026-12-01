@@ -474,8 +474,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
     for i, row in enumerate(registros, 1):
         doc.add_heading(f"Imóvel {i:03d} — código {_texto(row.get('Codigo_Imovel'))}", level=2)
         adicionar_indicadores_economicos(doc, row, cache_economico)
-        if consultar_geografia:
-            adicionar_indicadores_territoriais(doc, row)
+        # Indicadores municipais de segurança/desastres não são repetidos como se fossem dados do raio local.
         doc.add_paragraph(f"{_texto(row.get('Tipo_Imovel'))} | {_texto(row.get('Bairro'))} | {_texto(row.get('Municipio'))}/{_texto(row.get('Estado'))}")
         doc.add_paragraph(f"Endereço: {_texto(row.get('Endereco'))}")
         if consultar_geografia:
