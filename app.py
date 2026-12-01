@@ -1013,6 +1013,15 @@ else:
     )
 
     dados_selecionados = resultado.loc[mascara_selecionados].copy()
+    # Evita contar duas vezes o mesmo registro lógico se a base consolidada
+    # trouxer linhas repetidas com a mesma chave de identificação.
+    if not dados_selecionados.empty:
+        dados_selecionados["_id_relatorio_abir"] = dados_selecionados.apply(
+            _id_imovel_abir, axis=1
+        )
+        dados_selecionados = dados_selecionados.drop_duplicates(
+            subset=["_id_relatorio_abir"], keep="first"
+        ).drop(columns=["_id_relatorio_abir"])
     quantidade_selecionada = len(dados_selecionados)
 
     st.divider()
