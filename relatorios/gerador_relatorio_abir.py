@@ -414,7 +414,8 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
     for i, row in enumerate(registros, 1):
         doc.add_heading(f"Imóvel {i:03d} — código {_texto(row.get('Codigo_Imovel'))}", level=2)
         adicionar_indicadores_economicos(doc, row, cache_economico)
-        adicionar_indicadores_territoriais(doc, row)
+        if consultar_geografia:
+            adicionar_indicadores_territoriais(doc, row)
         doc.add_paragraph(f"{_texto(row.get('Tipo_Imovel'))} | {_texto(row.get('Bairro'))} | {_texto(row.get('Municipio'))}/{_texto(row.get('Estado'))}")
         doc.add_paragraph(f"Endereço: {_texto(row.get('Endereco'))}")
         codigo_geo = _texto(row.get('Codigo_Imovel'))
@@ -441,53 +442,57 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         if link.startswith("http"):
             doc.add_paragraph(f"Anúncio: {link}")
 
-        doc.add_heading("Realidade geográfica do entorno", level=3)
-        geo = enriquecer_geografia(row, cache, consultar_geografia and (limite_geografia is None or i <= limite_geografia))
-        doc.add_paragraph(f"Endereço pesquisado: {geo.get('endereco_consultado', '')}")
-        doc.add_paragraph(f"Resultado da localização: {geo.get('status', 'Não consultado')}")
-        doc.add_paragraph("Recorte da pesquisa de proximidade: raio de 20 km a partir do ponto geográfico identificado para este imóvel (área circular aproximada de 1.256,6 km²).")
-        if geo.get('nivel_localizado') == 'bairro':
-            doc.add_paragraph('Atenção: a rua não foi encontrada no cadastro cartográfico. As proximidades abaixo são referências do bairro, não do endereço exato do imóvel.')
-        elif geo.get('nivel_localizado') == 'municipio':
-            doc.add_paragraph('Atenção: a rua e o bairro não foram encontrados. A localização ficou restrita ao município; por isso, não são atribuídas proximidades ao imóvel.')
-        elif geo.get('nivel_localizado') == 'rua':
-            doc.add_paragraph('Atenção: a rua foi identificada, mas o número do imóvel não foi confirmado. As proximidades são referências da via.')
-        if geo.get("mapa"):
-            doc.add_paragraph(f"Referência cartográfica: {geo['mapa']}")
-        itens = geo.get("itens", [])
-        if itens:
-            doc.add_paragraph("Fonte: OpenStreetMap. Distâncias calculadas em linha reta a partir do ponto geocodificado. A base representa apenas locais cadastrados no OSM; a consulta pode retornar até 500 registros e não é um inventário completo.")
-            if geo.get("resultado_pode_ser_parcial"):
-                doc.add_paragraph("ATENÇÃO: o limite de 500 resultados foi atingido. A listagem pode estar incompleta; não deve ser interpretada como inventário de todos os serviços existentes no raio.")
-            grupos = {
-                "Educação": {"school", "college", "university"},
-                "Saúde": {"hospital", "clinic", "doctors", "pharmacy"},
-                "Comércio": {"supermarket", "convenience", "mall"},
-                "Transporte": {"ponto de ônibus", "transporte público", "bus_stop", "bus_station", "station", "tram_stop"},
-                "Serviços": {"bank", "police", "fuel"},
-                "Lazer": {"park", "playground", "sports_centre", "pitch"},
-            }
-            for rotulo, tipos in grupos.items():
-                grupo = [x for x in itens if x["tipo"] in tipos]
-                if grupo:
-                    nomes = "; ".join(f"{x['nome']} ({x['distancia_m']} m)" for x in grupo[:5])
-                    _add_bullet(doc, f"{rotulo}: {nomes}.")
-                else:
-                    _add_bullet(doc, f"{rotulo}: nenhum equipamento desta categoria foi retornado entre os registros consultados do OpenStreetMap no raio de 20 km; isso não prova inexistência.")
-        elif geo.get("erro"):
-            doc.add_paragraph("Consulta do OpenStreetMap indisponível. Não é possível concluir que não existam serviços no entorno. Detalhe técnico: %s" % geo["erro"])
-        elif "raio_m" in geo:
-            doc.add_paragraph("A consulta do OpenStreetMap foi concluída, mas não retornou pontos de interesse dentro do raio de 20 km. Isso não comprova inexistência de serviços; significa apenas que nenhum objeto correspondente às categorias pesquisadas foi retornado pela base.")
-        elif geo.get('nivel_localizado') == 'municipio':
-            doc.add_paragraph('Não foram calculadas proximidades pontuais porque somente o município foi localizado.')
-        else:
-            doc.add_paragraph('Não foi possível localizar endereço, rua ou bairro para calcular proximidades.')
+        if consultar_geografia:
+            doc.add_heading("Realidade geográfica do entorno", level=3)
+            geo = enriquecer_geografia(row, cache, consultar_geografia and (limite_geografia is None or i <= limite_geografia))
+            doc.add_paragraph(f"Endereço pesquisado: {geo.get('endereco_consultado', '')}")
+            doc.add_paragraph(f"Resultado da localização: {geo.get('status', 'Não consultado')}")
+            doc.add_paragraph("Recorte da pesquisa de proximidade: raio de 20 km a partir do ponto geográfico identificado para este imóvel (área circular aproximada de 1.256,6 km²).")
+            if geo.get('nivel_localizado') == 'bairro':
+                doc.add_paragraph('Atenção: a rua não foi encontrada no cadastro cartográfico. As proximidades abaixo são referências do bairro, não do endereço exato do imóvel.')
+            elif geo.get('nivel_localizado') == 'municipio':
+                doc.add_paragraph('Atenção: a rua e o bairro não foram encontrados. A localização ficou restrita ao município; por isso, não são atribuídas proximidades ao imóvel.')
+            elif geo.get('nivel_localizado') == 'rua':
+                doc.add_paragraph('Atenção: a rua foi identificada, mas o número do imóvel não foi confirmado. As proximidades são referências da via.')
+            if geo.get("mapa"):
+                doc.add_paragraph(f"Referência cartográfica: {geo['mapa']}")
+            itens = geo.get("itens", [])
+            if itens:
+                doc.add_paragraph("Fonte: OpenStreetMap. Distâncias calculadas em linha reta a partir do ponto geocodificado. A base representa apenas locais cadastrados no OSM; a consulta pode retornar até 500 registros e não é um inventário completo.")
+                if geo.get("resultado_pode_ser_parcial"):
+                    doc.add_paragraph("ATENÇÃO: o limite de 500 resultados foi atingido. A listagem pode estar incompleta; não deve ser interpretada como inventário de todos os serviços existentes no raio.")
+                grupos = {
+                    "Educação": {"school", "college", "university"},
+                    "Saúde": {"hospital", "clinic", "doctors", "pharmacy"},
+                    "Comércio": {"supermarket", "convenience", "mall"},
+                    "Transporte": {"ponto de ônibus", "transporte público", "bus_stop", "bus_station", "station", "tram_stop"},
+                    "Serviços": {"bank", "police", "fuel"},
+                    "Lazer": {"park", "playground", "sports_centre", "pitch"},
+                }
+                for rotulo, tipos in grupos.items():
+                    grupo = [x for x in itens if x["tipo"] in tipos]
+                    if grupo:
+                        nomes = "; ".join(f"{x['nome']} ({x['distancia_m']} m)" for x in grupo[:5])
+                        _add_bullet(doc, f"{rotulo}: {nomes}.")
+                    else:
+                        _add_bullet(doc, f"{rotulo}: nenhum equipamento desta categoria foi retornado entre os registros consultados do OpenStreetMap no raio de 20 km; isso não prova inexistência.")
+            elif geo.get("erro"):
+                doc.add_paragraph("Consulta do OpenStreetMap indisponível. Não é possível concluir que não existam serviços no entorno. Detalhe técnico: %s" % geo["erro"])
+            elif "raio_m" in geo:
+                doc.add_paragraph("A consulta do OpenStreetMap foi concluída, mas não retornou pontos de interesse dentro do raio de 20 km. Isso não comprova inexistência de serviços; significa apenas que nenhum objeto correspondente às categorias pesquisadas foi retornado pela base.")
+            elif geo.get('nivel_localizado') == 'municipio':
+                doc.add_paragraph('Não foram calculadas proximidades pontuais porque somente o município foi localizado.')
+            else:
+                doc.add_paragraph('Não foi possível localizar endereço, rua ou bairro para calcular proximidades.')
         if i < len(registros):
             doc.add_page_break()
 
     doc.add_heading("3. Conclusão e limitações", level=1)
-    doc.add_paragraph("Este relatório organiza os dados existentes na base do ABIR TI e apresenta indicadores financeiros indicativos e proximidades cartográficas. Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Validar edital, matrícula, débitos, ocupação e condições locais antes de qualquer lance.")
-    doc.add_paragraph("Fonte geográfica: OpenStreetMap (Nominatim e Overpass API), quando disponível. Os dados são consultados sob demanda e armazenados em cache local para reduzir chamadas repetidas.")
+    if consultar_geografia:
+        doc.add_paragraph("Este relatório organiza os dados existentes na base do ABIR TI e apresenta indicadores financeiros indicativos e pesquisa cartográfica de proximidade, quando disponível. Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Validar edital, matrícula, débitos, ocupação e condições locais antes de qualquer lance.")
+        doc.add_paragraph("Fonte geográfica: OpenStreetMap (Nominatim e Overpass API), quando disponível. Os dados são consultados sob demanda e armazenados em cache local para reduzir chamadas repetidas.")
+    else:
+        doc.add_paragraph("Este relatório apresenta os dados cadastrais e indicadores econômicos municipais disponíveis. A pesquisa geográfica de endereço e proximidade não foi solicitada e, portanto, não integra este documento. Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Validar edital, matrícula, débitos, ocupação e condições locais antes de qualquer lance.")
     for section in doc.sections:
         footer = section.footer.paragraphs[0]
         footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
