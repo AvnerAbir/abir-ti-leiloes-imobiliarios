@@ -1037,7 +1037,7 @@ else:
 
         incluir_geografia = st.checkbox(
             "Incluir pesquisa geogr\u00e1fica no OpenStreetMap",
-            value=False,
+            value=True,
             key="geografia_relatorio_abir_v3"
         )
 
