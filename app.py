@@ -1034,9 +1034,10 @@ else:
 
         if incluir_geografia:
             st.info(
-                "A pesquisa geogr\u00e1fica ser\u00e1 limitada aos primeiros "
-                "20 im\u00f3veis selecionados. Os dados cartogr\u00e1ficos "
-                "n\u00e3o comprovam criminalidade, enchentes ou riscos geol\u00f3gicos."
+                "A pesquisa geográfica será limitada aos primeiros "
+                "20 imóveis selecionados, em raio de 20 km do ponto geocodificado. "
+                "Criminalidade e desastres só serão exibidos se houver dados espaciais compatíveis; "
+                "estatísticas municipais não serão atribuídas ao entorno."
             )
 
         if st.button(
