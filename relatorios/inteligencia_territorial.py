@@ -249,7 +249,8 @@ def atualizar_bases(anos_sinesp=(2026,), incluir_atlas=True):
         try:
             pagina = requests.get(ATLAS_DOWNLOADS, headers={"User-Agent": USER_AGENT}, timeout=60)
             pagina.raise_for_status()
-            links = re.findall(r'href=["\\']([^"\\']*BD_Atlas_[^"\\']*_Consolidado\\.csv)["\\']', pagina.text, flags=re.I)
+            padrao_link = r"""href=["']([^"']*BD_Atlas_[^"']*_Consolidado\.csv)["']"""
+            links = re.findall(padrao_link, pagina.text, flags=re.I)
             if not links:
                 raise RuntimeError("Não foi localizado o link CSV da base consolidada na página oficial do Atlas.")
             url = urljoin(ATLAS_DOWNLOADS, links[-1])
