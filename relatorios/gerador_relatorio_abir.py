@@ -18,6 +18,8 @@ from docx import Document
 from docx.shared import Cm, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
+from relatorios.inteligencia_economica_ibge import adicionar_indicadores_economicos
+
 PASTA_PROJETO = Path(__file__).resolve().parents[1]
 PASTA_CACHE = PASTA_PROJETO / "relatorios" / "cache_geografico"
 PASTA_CACHE.mkdir(parents=True, exist_ok=True)
@@ -210,6 +212,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         except sqlite3.Error as erro:
             print(f'AVISO: base geografica: {erro}')
     cache = _cache_ler()
+    cache_economico = {}
     # INTEGRACAO POIS GO ABIR TI
     pontos_por_imovel = {}
     try:
@@ -222,6 +225,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         print(f'AVISO: pontos de interesse n?o carregados: {erro}')
     for i, row in enumerate(registros, 1):
         doc.add_heading(f"Imóvel {i:03d} — código {_texto(row.get('Codigo_Imovel'))}", level=2)
+        adicionar_indicadores_economicos(doc, row, cache_economico)
         doc.add_paragraph(f"{_texto(row.get('Tipo_Imovel'))} | {_texto(row.get('Bairro'))} | {_texto(row.get('Municipio'))}/{_texto(row.get('Estado'))}")
         doc.add_paragraph(f"Endereço: {_texto(row.get('Endereco'))}")
         codigo_poi = _texto(row.get('Codigo_Imovel'))
