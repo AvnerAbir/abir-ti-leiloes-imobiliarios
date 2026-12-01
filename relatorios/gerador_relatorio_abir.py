@@ -83,12 +83,28 @@ def geocodificar(endereco_completo: str, cache: dict):
             headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
             timeout=25
         )
+        if r.status_code in (403, 429, 629):
+            # Não repetir automaticamente chamadas a um serviço que bloqueou o aplicativo.
+            erro = {
+                "erro": f"Nominatim bloqueou/limitou o acesso (HTTP {r.status_code}). Geocodificação automática suspensa; usar provedor alternativo ou solicitar revisão ao administrador do serviço.",
+                "status_http": r.status_code,
+                "data_consulta": datetime.now().isoformat(timespec="seconds")
+            }
+            cache[chave] = erro
+            _cache_salvar(cache)
+            return erro
         r.raise_for_status()
         try:
             itens = r.json()
         except ValueError:
-            detalhe = (r.text or "")[:160].replace("\\n", " ")
-            return {"erro": f"Resposta não JSON do Nominatim (HTTP {r.status_code}): {detalhe}"}
+            erro = {
+                "erro": f"Resposta inválida do Nominatim (HTTP {r.status_code}); geocodificação não concluída.",
+                "status_http": r.status_code,
+                "data_consulta": datetime.now().isoformat(timespec="seconds")
+            }
+            cache[chave] = erro
+            _cache_salvar(cache)
+            return erro
         resultado = None
         if itens:
             item = itens[0]
