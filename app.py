@@ -838,23 +838,25 @@ else:
         st.session_state["abir_imoveis_selecionados"] = set()
 
     def _id_imovel_abir(registro):
-        link = str(registro.get("Link", "")).strip()
-        if link and link.lower() not in ("nan", "none"):
-            identificador = link
-        else:
-            partes = [
-                registro.get("Site_Origem", ""),
-                registro.get("Codigo_Imovel", ""),
-                registro.get("Estado", ""),
-                registro.get("Municipio", ""),
-                registro.get("Endereco", "")
-            ]
-            identificador = "|".join(
-                str(parte).strip() for parte in partes
-            )
-        return hashlib.sha1(
-            identificador.encode("utf-8")
-        ).hexdigest()
+        # Link sozinho não é identificador: vários lotes podem compartilhar
+        # a mesma página de leilão. Combina portal, código/lote e localização.
+        partes = [
+            registro.get("Site_Origem", ""),
+            registro.get("Codigo_Imovel", ""),
+            registro.get("Codigo_Leilao", ""),
+            registro.get("Numero_Lote", ""),
+            registro.get("Estado", ""),
+            registro.get("Municipio", ""),
+            registro.get("Endereco", ""),
+            registro.get("Link", "")
+        ]
+        normalizadas = [
+            str(parte).strip().casefold()
+            for parte in partes
+            if str(parte).strip().casefold() not in ("", "nan", "none", "null")
+        ]
+        identificador = "|".join(normalizadas)
+        return hashlib.sha1(identificador.encode("utf-8")).hexdigest()
 
     def _chave_selecao_abir(registro, indice=None):
         return "abir_selecionar_" + _id_imovel_abir(registro)
