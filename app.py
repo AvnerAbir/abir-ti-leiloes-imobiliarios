@@ -992,6 +992,15 @@ else:
     # RELATORIOS INTELIGENTES ABIR TI
     # ------------------------------------------------------
 
+    # Permite zerar seleções antigas que possam ter permanecido
+    # após alterar filtros ou fazer uma nova pesquisa.
+    if st.button("Limpar toda a seleção de imóveis", key="limpar_selecao_relatorio_abir"):
+        st.session_state["abir_imoveis_selecionados"] = set()
+        for chave_estado in list(st.session_state.keys()):
+            if str(chave_estado).startswith("abir_selecionar_"):
+                st.session_state[chave_estado] = False
+        st.rerun()
+
     ids_selecionados = st.session_state.get(
         "abir_imoveis_selecionados", set()
     )
