@@ -35,7 +35,7 @@ OVERPASS_ENDPOINTS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 RAIO_ANALISE_M = 20000  # 20 km a partir do ponto geocodificado do imóvel
-LIMITE_POIS_OSM = 500
+LIMITE_POIS_OSM = 1000
 
 
 def _texto(v):
@@ -235,10 +235,11 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = RAIO_AN
                                 "tipo": tipo, "distancia_m": round(float(distancia))})
         else:
             tags = [
-                ("amenity", "school|kindergarten|college|university|hospital|clinic|doctors|dentist|pharmacy|bank|police|fuel|bus_station"),
-                ("shop", "supermarket|convenience|mall"),
-                ("leisure", "park|playground|sports_centre"),
-                ("highway", "bus_stop")
+                ("amenity", "school|kindergarten|college|university|hospital|clinic|doctors|dentist|pharmacy|bank|police|fuel|bus_station|marketplace"),
+                ("shop", "supermarket|convenience|mall|department_store"),
+                ("leisure", "park|garden|nature_reserve|playground|sports_centre"),
+                ("highway", "bus_stop"),
+                ("railway", "station|halt|tram_stop|subway_entrance")
             ]
             partes = []
             for chave_tag, valores in tags:
@@ -246,7 +247,7 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = RAIO_AN
             consulta = "[out:json][timeout:60];(" + "".join(partes) + ");out center tags " + str(LIMITE_POIS_OSM) + ";"
             resposta = None
             ultimo_erro = None
-            for endpoint in OVERPASS_ENDPOINTS[:1]:
+            for endpoint in OVERPASS_ENDPOINTS:
                 try:
                     tentativa = requests.post(
                         endpoint, data={"data": consulta},
