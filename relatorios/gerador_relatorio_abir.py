@@ -527,16 +527,18 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
                 doc.add_paragraph(f"Referência cartográfica: {geo['mapa']}")
             itens = geo.get("itens", [])
             if itens:
-                doc.add_paragraph("Fonte: OpenStreetMap. Distâncias calculadas em linha reta a partir do ponto geocodificado. A base representa apenas locais cadastrados no OSM; a consulta pode retornar até 500 registros e não é um inventário completo.")
+                doc.add_paragraph("Fonte: OpenStreetMap. Distâncias calculadas em linha reta a partir do ponto geocodificado. A base representa apenas locais cadastrados no OSM; a consulta pode retornar até 1.000 registros e não é um inventário completo.")
                 if geo.get("resultado_pode_ser_parcial"):
-                    doc.add_paragraph("ATENÇÃO: o limite de 500 resultados foi atingido. A listagem pode estar incompleta; não deve ser interpretada como inventário de todos os serviços existentes no raio.")
+                    doc.add_paragraph("ATENÇÃO: o limite de 1.000 resultados foi atingido. A listagem pode estar incompleta; não deve ser interpretada como inventário de todos os serviços existentes no raio.")
                 grupos = {
-                    "Educação": {"school", "college", "university"},
-                    "Saúde": {"hospital", "clinic", "doctors", "pharmacy"},
-                    "Comércio": {"supermarket", "convenience", "mall"},
-                    "Transporte": {"ponto de ônibus", "transporte público", "bus_stop", "bus_station", "station", "tram_stop"},
-                    "Serviços": {"bank", "police", "fuel"},
-                    "Lazer": {"park", "playground", "sports_centre", "pitch"},
+                    "Hospitais e unidades de saúde": {"hospital", "clinic", "doctors", "dentist"},
+                    "Farmácias": {"pharmacy"},
+                    "Shoppings e centros comerciais": {"mall", "department_store"},
+                    "Parques e áreas verdes": {"park", "garden", "nature_reserve", "playground", "sports_centre", "pitch"},
+                    "Escolas e universidades": {"school", "college", "university", "kindergarten"},
+                    "Supermercados e mercados": {"supermarket", "convenience", "marketplace"},
+                    "Transporte público": {"ponto de ônibus", "transporte público", "bus_stop", "bus_station", "station", "halt", "tram_stop", "subway_entrance"},
+                    "Serviços públicos": {"bank", "police", "fuel"},
                 }
                 for rotulo, tipos in grupos.items():
                     grupo = [x for x in itens if x["tipo"] in tipos]
