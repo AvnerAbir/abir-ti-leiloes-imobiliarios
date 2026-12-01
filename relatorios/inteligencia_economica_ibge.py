@@ -13,7 +13,7 @@ URL_INDICADORES = "https://servicodados.ibge.gov.br/api/v1/pesquisas/indicadores
 def normalizar(valor):
     texto = unicodedata.normalize("NFKD", str(valor or ""))
     texto = "".join(c for c in texto if not unicodedata.combining(c))
-    return re.sub(r"\\s+", " ", texto).strip().casefold()
+    return re.sub(r"\s+", " ", texto).strip().casefold()
 
 
 def obter_uf(estado):
@@ -84,7 +84,7 @@ def buscar_pib_per_capita(codigo, cache):
         valor = str(item.get("V", "")).strip()
         if valor in ("", "-", "..", "...", "X"):
             continue
-        ano = next((str(v) for v in item.values() if re.fullmatch(r"20\\d{2}", str(v))), "Não identificado")
+        ano = next((str(v) for v in item.values() if re.fullmatch(r"20\d{2}", str(v))), "Não identificado")
         resultado = {"ano": ano, "pib_per_capita": float(valor.replace(".", "").replace(",", "."))}
         break
     cache[chave] = resultado
