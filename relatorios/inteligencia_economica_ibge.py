@@ -74,14 +74,8 @@ def buscar_pib_per_capita(codigo, cache):
     chave = f"ibge_pib_per_capita:{codigo}"
     if chave in cache:
         return cache[chave]
-    # API oficial de Pesquisas do IBGE: pesquisa 38, indicador 47001.
-    # A API de resultados identifica municípios pelo código de 6 dígitos.
-    codigo_municipal = str(codigo)[:6]
-    url = (
-        "https://servicodados.ibge.gov.br/api/v1/pesquisas/38/"
-        "periodos/-1/indicadores/47001/resultados/"
-        f"{codigo_municipal}"
-    )
+    # SIDRA 5964: PIB per capita municipal, variável 38, em reais.
+    url = f"https://apisidra.ibge.gov.br/values/t/5964/n6/{codigo}/v/38/p/last"
     resposta = requests.get(
         url,
         headers={"Accept": "application/json", "User-Agent": "ABIR-TI/1.0"},
@@ -90,18 +84,16 @@ def buscar_pib_per_capita(codigo, cache):
     resposta.raise_for_status()
     dados = resposta.json()
     resultado = None
-    if dados and isinstance(dados, list) and dados[0].get("res"):
-        serie = dados[0]["res"][0].get("res", {})
-        anos = [
-            ano for ano, valor in serie.items()
-            if str(valor).strip() not in ("", "-", "..", "...", "X")
-        ]
-        if anos:
-            ano = max(anos, key=int)
-            resultado = {
-                "ano": ano,
-                "pib_per_capita": float(str(serie[ano]).replace(".", "").replace(",", "."))
-            }
+    for item in dados[1:]:
+        valor = str(item.get("V", "")).strip()
+        if valor in ("", "-", "..", "...", "X"):
+            continue
+        ano = next((str(v) for v in item.values() if re.fullmatch(r"20\\d{2}", str(v))), "Não identificado")
+        resultado = {
+            "ano": ano,
+            "pib_per_capita": float(valor.replace(".", "").replace(",", "."))
+        }
+        break
     cache[chave] = resultado
     return resultado
 
