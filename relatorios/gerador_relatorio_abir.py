@@ -418,19 +418,20 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
             adicionar_indicadores_territoriais(doc, row)
         doc.add_paragraph(f"{_texto(row.get('Tipo_Imovel'))} | {_texto(row.get('Bairro'))} | {_texto(row.get('Municipio'))}/{_texto(row.get('Estado'))}")
         doc.add_paragraph(f"Endereço: {_texto(row.get('Endereco'))}")
-        codigo_geo = _texto(row.get('Codigo_Imovel'))
-        referencia_geo = correspondencias.get(codigo_geo)
-        estado_geo = _texto(row.get('Estado')).strip().upper()
-        if referencia_geo:
-            municipio_geo, logradouro_geo, via_osm, classificacao_geo = referencia_geo
-            doc.add_paragraph('Referência geográfica: IBGE + OpenStreetMap')
-            doc.add_paragraph(f'Logradouro no cadastro: {logradouro_geo}')
-            doc.add_paragraph(f'Via correspondente no OpenStreetMap: {via_osm}')
-            doc.add_paragraph('Precisão: logradouro identificado; coordenada exata do imóvel não confirmada.')
-        elif estado_geo in ('GO', 'GOIAS', 'GOIÁS'):
-            doc.add_paragraph('Referência geográfica: logradouro não identificado na base consultada.')
-        else:
-            doc.add_paragraph('Sem correspondência histórica na base geográfica; consulte o resultado da pesquisa cartográfica atual abaixo.')
+        if consultar_geografia:
+            codigo_geo = _texto(row.get('Codigo_Imovel'))
+            referencia_geo = correspondencias.get(codigo_geo)
+            estado_geo = _texto(row.get('Estado')).strip().upper()
+            if referencia_geo:
+                municipio_geo, logradouro_geo, via_osm, classificacao_geo = referencia_geo
+                doc.add_paragraph('Referência geográfica: IBGE + OpenStreetMap')
+                doc.add_paragraph(f'Logradouro no cadastro: {logradouro_geo}')
+                doc.add_paragraph(f'Via correspondente no OpenStreetMap: {via_osm}')
+                doc.add_paragraph('Precisão: logradouro identificado; coordenada exata do imóvel não confirmada.')
+            elif estado_geo in ('GO', 'GOIAS', 'GOIÁS'):
+                doc.add_paragraph('Referência geográfica: logradouro não identificado na base consultada.')
+            else:
+                doc.add_paragraph('Sem correspondência histórica na base geográfica; consulte o resultado da pesquisa cartográfica atual abaixo.')
         doc.add_paragraph(f"Origem/modalidade: {_texto(row.get('Site_Origem'))} / {_texto(row.get('Modalidade'))}")
         doc.add_paragraph(f"Avaliação: {_moeda(row.get('Valor_Avaliacao'))} | 1ª praça: {_moeda(row.get('Valor_Primeira_Praca'))} | 2ª praça: {_moeda(row.get('Valor_Segunda_Praca'))} | Lance inicial: {_moeda(row.get('Lance_Inicial'))}")
         av = _numero(row.get("Valor_Avaliacao"))
