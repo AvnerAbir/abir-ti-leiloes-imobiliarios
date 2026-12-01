@@ -82,7 +82,7 @@ def buscar_pib_per_capita(codigo, cache):
     resposta = requests.get(
         url,
         headers={"Accept": "application/json", "User-Agent": "ABIR-TI/1.0"},
-        timeout=30
+        timeout=6
     )
     resposta.raise_for_status()
     dados = resposta.json()
