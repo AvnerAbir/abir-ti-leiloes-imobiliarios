@@ -457,6 +457,8 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         itens = geo.get("itens", [])
         if itens:
             doc.add_paragraph("Fonte: OpenStreetMap. Distâncias calculadas em linha reta a partir do ponto geocodificado. A base representa apenas locais cadastrados no OSM; a consulta pode retornar até 500 registros e não é um inventário completo.")
+            if geo.get("resultado_pode_ser_parcial"):
+                doc.add_paragraph("ATENÇÃO: o limite de 500 resultados foi atingido. A listagem pode estar incompleta; não deve ser interpretada como inventário de todos os serviços existentes no raio.")
             grupos = {
                 "Educação": {"school", "college", "university"},
                 "Saúde": {"hospital", "clinic", "doctors", "pharmacy"},
@@ -471,11 +473,11 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
                     nomes = "; ".join(f"{x['nome']} ({x['distancia_m']} m)" for x in grupo[:5])
                     _add_bullet(doc, f"{rotulo}: {nomes}.")
                 else:
-                    _add_bullet(doc, f"{rotulo}: nenhum equipamento identificado no OpenStreetMap no raio pesquisado; isso não prova inexistência.")
+                    _add_bullet(doc, f"{rotulo}: nenhum equipamento desta categoria foi retornado entre os registros consultados do OpenStreetMap no raio de 20 km; isso não prova inexistência.")
         elif geo.get("erro"):
             doc.add_paragraph("Consulta do OpenStreetMap indisponível. Não é possível concluir que não existam serviços no entorno. Detalhe técnico: %s" % geo["erro"])
-        elif geo.get("status") == "Localização aproximada encontrada":
-            doc.add_paragraph("Nenhum equipamento foi retornado na consulta cartográfica dentro do raio de 20 km. Isso não comprova inexistência de serviços.")
+        elif "raio_m" in geo:
+            doc.add_paragraph("A consulta do OpenStreetMap foi concluída, mas não retornou pontos de interesse dentro do raio de 20 km. Isso não comprova inexistência de serviços; significa apenas que nenhum objeto correspondente às categorias pesquisadas foi retornado pela base.")
         elif geo.get('nivel_localizado') == 'municipio':
             doc.add_paragraph('Não foram calculadas proximidades pontuais porque somente o município foi localizado.')
         else:
