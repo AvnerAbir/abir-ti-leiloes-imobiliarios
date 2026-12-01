@@ -368,49 +368,37 @@ def consultar_municipio(municipio: str, uf: str):
         con.close()
 
 def adicionar_indicadores_territoriais(doc, imovel: dict):
+    """Não apresenta estatísticas municipais como se fossem dados de um raio local."""
     municipio = str(imovel.get("Municipio") or "").strip()
     uf = str(imovel.get("Estado") or "").strip().upper()
-    if not municipio or not uf:
-        return
-    seguranca, desastres, fontes = consultar_municipio(municipio, uf)
-    doc.add_heading("Segurança pública e Defesa Civil — dados municipais", level=3)
+    doc.add_heading("Segurança pública e Defesa Civil — análise no entorno", level=3)
     doc.add_paragraph(
-        "Os dados abaixo representam o município inteiro, não o bairro ou o endereço do imóvel. "
-        "Indicadores refletem os registros oficiais disponíveis e não constituem previsão de risco."
+        "Recorte definido pelo ABIR TI: raio de 20 km a partir do endereço geocodificado "
+        "do imóvel (área circular aproximada de 1.256,6 km²)."
     )
-    if not seguranca.empty:
-        doc.add_paragraph("Segurança pública — SINESP/MJSP")
-        eventos_prioritarios = ("homicidio_doloso", "feminicidio", "roubo_de_veiculos", "furto_de_veiculos", "estupro")
-        seg = seguranca.copy()
-        seg["_evento"] = seg["evento"].map(_norm)
-        seg = seg[seg["_evento"].apply(lambda x: any(t in x for t in eventos_prioritarios))]
-        if seg.empty:
-            seg = seguranca.head(12)
-        for _, r in seg.head(15).iterrows():
-            partes = []
-            if pd.notna(r["total_ocorrencias"]):
-                partes.append(f"{int(float(r['total_ocorrencias']))} ocorrências")
-            if pd.notna(r["total_vitimas"]):
-                partes.append(f"{int(float(r['total_vitimas']))} vítimas")
-            doc.add_paragraph(f"{r['evento']} ({r['periodo']}): " + ("; ".join(partes) or "sem total publicado"), style="List Bullet")
-        doc.add_paragraph("Fonte: MJSP/SENASP — SINESP VDE. Os dados são informados pelas UFs e podem sofrer retificações.")
-    else:
-        doc.add_paragraph("Segurança pública: base municipal SINESP ainda não contém registros para este município/UF.")
-    if not desastres.empty:
-        doc.add_paragraph("Histórico de desastres — Atlas Digital/MIDR")
-        for _, r in desastres.head(12).iterrows():
-            impactos = []
-            for campo, rotulo in (("mortos","óbitos"),("feridos","feridos"),("desabrigados","desabrigados"),("desalojados","desalojados"),("outros_afetados","afetados")):
-                if pd.notna(r[campo]) and float(r[campo]) != 0:
-                    impactos.append(f"{rotulo}: {int(float(r[campo]))}")
-            doc.add_paragraph(f"{int(r['ano'])} — {r['tipo_desastre'] or 'desastre não especificado'}" + (": " + "; ".join(impactos) if impactos else ""), style="List Bullet")
-        doc.add_paragraph("Fonte: Atlas Digital de Desastres no Brasil — MIDR/SEDEC. Histórico municipal de ocorrências registradas; não equivale a mapa de risco do lote.")
-    else:
-        doc.add_paragraph("Defesa Civil: base histórica municipal do Atlas ainda não contém registros para este município/UF.")
-    if not fontes.empty:
-        for _, f in fontes.iterrows():
-            doc.add_paragraph(f"Base {f['fonte']}: {f['status']} | período: {f['periodo']} | registros importados: {f['registros']} | atualização: {f['atualizado_em']}")
-    doc.add_paragraph("Fontes oficiais: https://www.gov.br/mj/pt-br/assuntos/sua-seguranca/seguranca-publica/estatistica | https://atlasdigital.mdr.gov.br/paginas/downloads.xhtml")
+    doc.add_paragraph(
+        "INDICADORES LOCAIS NÃO DISPONÍVEIS: as bases atualmente integradas do MJSP/SINESP "
+        "e do Atlas Digital de Desastres/MIDR fornecem os registros agregados por município. "
+        "Elas não permitem separar, com segurança, as ocorrências situadas dentro deste raio. "
+        "Por esse motivo, os totais municipais não são reproduzidos nesta ficha nem atribuídos "
+        "ao entorno do imóvel."
+    )
+    if municipio and uf:
+        doc.add_paragraph(
+            f"Município de referência: {municipio}/{uf}. Os dados municipais podem ser "
+            "consultados separadamente, mas não integram a análise territorial de 20 km."
+        )
+    doc.add_paragraph(
+        "Fontes consultadas na estrutura atual: MJSP/SENASP — SINESP VDE "
+        "(https://www.gov.br/mj/pt-br/assuntos/sua-seguranca/seguranca-publica/estatistica) "
+        "e Atlas Digital de Desastres — MIDR/SEDEC "
+        "(https://atlasdigital.mdr.gov.br/paginas/downloads.xhtml)."
+    )
+    doc.add_paragraph(
+        "Para incluir criminalidade e desastres nesta área será necessária uma fonte com "
+        "coordenadas ou recorte espacial por setor/bairro compatível com o raio. "
+        "Nenhuma ocorrência foi estimada, distribuída ou inventada."
+    )
 
 def main():
     parser = argparse.ArgumentParser(description="Atualiza as bases municipais de segurança e Defesa Civil do ABIR TI.")
