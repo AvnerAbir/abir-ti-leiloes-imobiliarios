@@ -29,7 +29,13 @@ CACHE = PASTA_CACHE / "osm_cache.json"
 USER_AGENT = "ABIR-TI-Relatorios/1.0 (+https://github.com/AvnerAbir/abir-ti-leiloes-imobiliarios)"
 _ULTIMA_CONSULTA_NOMINATIM = 0.0
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
-OVERPASS = "https://overpass-api.de/api/interpreter"
+OVERPASS_ENDPOINTS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+]
+RAIO_ANALISE_M = 20000  # 20 km a partir do ponto geocodificado do imóvel
+LIMITE_POIS_OSM = 500
 
 
 def _texto(v):
@@ -196,11 +202,11 @@ def _distancia_m(lat1, lon1, lat2, lon2):
     return 2*raio*math.atan2(math.sqrt(a), math.sqrt(1-a))
 
 
-def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = 1500):
+def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = RAIO_ANALISE_M):
     """Consulta pontos de interesse no OpenStreetMap."""
     api_key = _geoapify_api_key()
     provedor = "Geoapify Places" if api_key else "Overpass / OpenStreetMap"
-    chave = "poi:v2:%s:%.5f:%.5f:%s" % (provedor, lat, lon, raio_m)
+    chave = "poi:v3:%s:%.5f:%.5f:%s" % (provedor, lat, lon, raio_m)
     if chave in cache:
         return cache[chave]
     try:
@@ -210,7 +216,7 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = 1500):
                 params={
                     "categories": "education.school,education.college,healthcare.hospital,healthcare.clinic,healthcare.pharmacy,commercial.supermarket,public_transport.bus,leisure.park",
                     "filter": "circle:%s,%s,%s" % (lon, lat, raio_m),
-                    "limit": 100, "apiKey": api_key
+                    "limit": LIMITE_POIS_OSM, "apiKey": api_key
                 },
                 headers={"User-Agent": USER_AGENT}, timeout=35
             )
@@ -237,12 +243,24 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = 1500):
             partes = []
             for chave_tag, valores in tags:
                 partes.append('nwr(around:%s,%s,%s)["%s"~"^(%s)$"];' % (raio_m, lat, lon, chave_tag, valores))
-            consulta = "[out:json][timeout:35];(" + "".join(partes) + ");out center tags 100;"
-            resposta = requests.post(
-                OVERPASS, data={"data": consulta},
-                headers={"User-Agent": USER_AGENT}, timeout=50
-            )
-            resposta.raise_for_status()
+            consulta = "[out:json][timeout:60];(" + "".join(partes) + ");out center tags " + str(LIMITE_POIS_OSM) + ";"
+            resposta = None
+            ultimo_erro = None
+            for endpoint in OVERPASS_ENDPOINTS:
+                try:
+                    tentativa = requests.post(
+                        endpoint, data={"data": consulta},
+                        headers={"User-Agent": USER_AGENT}, timeout=(15, 75)
+                    )
+                    tentativa.raise_for_status()
+                    resposta = tentativa
+                    break
+                except requests.RequestException as exc:
+                    ultimo_erro = exc
+            if resposta is None:
+                if ultimo_erro:
+                    raise ultimo_erro
+                raise requests.ConnectionError("Nenhum servidor Overpass respondeu.")
             achados = []
             vistos = set()
             for item in resposta.json().get("elements", []):
@@ -262,6 +280,8 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = 1500):
                                 "distancia_m": round(_distancia_m(lat, lon, float(la), float(lo)))})
         achados.sort(key=lambda x: x["distancia_m"])
         resultado = {"itens": achados, "raio_m": raio_m,
+                     "limite_resultados": LIMITE_POIS_OSM,
+                     "resultado_pode_ser_parcial": len(achados) >= LIMITE_POIS_OSM,
                      "fonte": provedor + " / OpenStreetMap",
                      "data_consulta": datetime.now().isoformat(timespec="seconds")}
         cache[chave] = resultado
@@ -326,7 +346,7 @@ def enriquecer_geografia(imovel: dict, cache: dict, consultar: bool = True):
             "itens": [], "fonte": geo.get("provedor", "OpenStreetMap")
         }
 
-    entorno = pesquisar_entorno(geo["lat"], geo["lon"], cache)
+    entorno = pesquisar_entorno(geo["lat"], geo["lon"], cache, raio_m=RAIO_ANALISE_M)
     return {
         "endereco_consultado": endereco, "status": rotulos[precisao],
         "nivel_localizado": precisao, "mapa": geo.get("display_name", ""),
@@ -425,6 +445,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         geo = enriquecer_geografia(row, cache, consultar_geografia and (limite_geografia is None or i <= limite_geografia))
         doc.add_paragraph(f"Endereço pesquisado: {geo.get('endereco_consultado', '')}")
         doc.add_paragraph(f"Resultado da localização: {geo.get('status', 'Não consultado')}")
+        doc.add_paragraph("Recorte da pesquisa de proximidade: raio de 20 km a partir do ponto geográfico identificado para este imóvel (área circular aproximada de 1.256,6 km²).")
         if geo.get('nivel_localizado') == 'bairro':
             doc.add_paragraph('Atenção: a rua não foi encontrada no cadastro cartográfico. As proximidades abaixo são referências do bairro, não do endereço exato do imóvel.')
         elif geo.get('nivel_localizado') == 'municipio':
@@ -435,6 +456,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
             doc.add_paragraph(f"Referência cartográfica: {geo['mapa']}")
         itens = geo.get("itens", [])
         if itens:
+            doc.add_paragraph("Fonte: OpenStreetMap. Distâncias calculadas em linha reta a partir do ponto geocodificado. A base representa apenas locais cadastrados no OSM; a consulta pode retornar até 500 registros e não é um inventário completo.")
             grupos = {
                 "Educação": {"school", "college", "university"},
                 "Saúde": {"hospital", "clinic", "doctors", "pharmacy"},
@@ -451,9 +473,9 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
                 else:
                     _add_bullet(doc, f"{rotulo}: nenhum equipamento identificado no OpenStreetMap no raio pesquisado; isso não prova inexistência.")
         elif geo.get("erro"):
-            doc.add_paragraph("Consulta do entorno indisponível: %s" % geo["erro"])
+            doc.add_paragraph("Consulta do OpenStreetMap indisponível. Não é possível concluir que não existam serviços no entorno. Detalhe técnico: %s" % geo["erro"])
         elif geo.get("status") == "Localização aproximada encontrada":
-            doc.add_paragraph("Nenhum equipamento mapeado no raio de %s m." % geo.get("raio_m", 1500))
+            doc.add_paragraph("Nenhum equipamento foi retornado na consulta cartográfica dentro do raio de 20 km. Isso não comprova inexistência de serviços.")
         elif geo.get('nivel_localizado') == 'municipio':
             doc.add_paragraph('Não foram calculadas proximidades pontuais porque somente o município foi localizado.')
         else:
