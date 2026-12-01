@@ -74,8 +74,9 @@ def buscar_pib_per_capita(codigo, cache):
     chave = f"ibge_pib_per_capita:{codigo}"
     if chave in cache:
         return cache[chave]
-    # A API de Pesquisas do IBGE usa o código municipal de 6 dígitos,
-    # sem o dígito verificador usado no código completo de 7 dígitos.
+
+    # API de Pesquisas do IBGE: indicador 47001 (PIB per capita).
+    # O código de localidade usado aqui tem seis dígitos, sem o DV.
     codigo_api = str(codigo).zfill(7)[:6]
     url = f"{URL_INDICADORES}/47001/resultados/{codigo_api}"
     resposta = requests.get(
@@ -85,36 +86,31 @@ def buscar_pib_per_capita(codigo, cache):
     )
     resposta.raise_for_status()
     dados = resposta.json()
-    resultado = None
 
-    # A API retorna séries históricas por município. Localiza o valor
-    # mais recente com ano e valor explícitos, sem estimar o indicador.
-    registros = dados if isinstance(dados, list) else dados.get("resultados", [])
-    candidatos = []
-    for item in registros:
-        if not isinstance(item, dict):
+    resultado = None
+    for indicador in dados if isinstance(dados, list) else []:
+        if str(indicador.get("id")) != "47001":
             continue
-        ano = item.get("年") or item.get("ano") or item.get("periodo") or item.get("Ano")
-        valor = item.get("valor") or item.get("Valor") or item.get("res")
-        if isinstance(valor, list) and valor:
-            valor = valor[-1]
-        if isinstance(ano, list) and ano:
-            ano = ano[-1]
-        if isinstance(valor, dict):
-            valor = valor.get("valor") or valor.get("res")
-        if isinstance(ano, dict):
-            ano = ano.get("id") or ano.get("nome")
-        ano_txt = str(ano or "")
-        valor_txt = str(valor or "").strip()
-        if re.fullmatch(r"20\d{2}", ano_txt) and valor_txt not in ("", "-", "..", "...", "X"):
-            try:
-                numero = float(valor_txt.replace(".", "").replace(",", "."))
-                candidatos.append((int(ano_txt), numero))
-            except ValueError:
-                pass
-    if candidatos:
-        ano, numero = max(candidatos, key=lambda x: x[0])
-        resultado = {"ano": str(ano), "pib_per_capita": numero}
+        for serie in indicador.get("res", []):
+            if str(serie.get("localidade", "")) != codigo_api:
+                continue
+            valores = serie.get("res", {})
+            if not isinstance(valores, dict):
+                continue
+            anos_validos = sorted(
+                (ano for ano, valor in valores.items()
+                 if re.fullmatch(r"20\\d{2}", str(ano))
+                 and str(valor).strip() not in ("", "-", "..", "...", "X")),
+                reverse=True
+            )
+            if anos_validos:
+                ano = anos_validos[0]
+                valor = float(str(valores[ano]).replace(".", "").replace(",", "."))
+                resultado = {"ano": ano, "pib_per_capita": valor}
+                break
+        if resultado:
+            break
+
     cache[chave] = resultado
     return resultado
 
