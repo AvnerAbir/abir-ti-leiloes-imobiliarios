@@ -308,7 +308,7 @@ def adicionar_indicadores_territoriais(doc, imovel: dict):
     )
     if not seguranca.empty:
         doc.add_paragraph("Segurança pública — SINESP/MJSP")
-        eventos_prioritarios = ("homicidio doloso", "feminicidio", "roubo de veiculos", "furto de veiculos", "estupro")
+        eventos_prioritarios = ("homicidio_doloso", "feminicidio", "roubo_de_veiculos", "furto_de_veiculos", "estupro")
         seg = seguranca.copy()
         seg["_evento"] = seg["evento"].map(_norm)
         seg = seg[seg["_evento"].apply(lambda x: any(t in x for t in eventos_prioritarios))]
