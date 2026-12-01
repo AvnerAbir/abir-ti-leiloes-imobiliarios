@@ -105,7 +105,13 @@ def buscar_pib_per_capita(codigo, cache):
             )
             if anos_validos:
                 ano = anos_validos[0]
-                valor = float(str(valores[ano]).replace(".", "").replace(",", "."))
+                valor_bruto = str(valores[ano]).strip()
+                # A API de Pesquisas do IBGE retorna valores numéricos com ponto decimal.
+                # Só aplicar a conversão brasileira quando houver vírgula.
+                if "," in valor_bruto:
+                    valor = float(valor_bruto.replace(".", "").replace(",", "."))
+                else:
+                    valor = float(valor_bruto)
                 resultado = {"ano": ano, "pib_per_capita": valor}
                 break
         if resultado:
