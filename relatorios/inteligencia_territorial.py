@@ -38,14 +38,15 @@ def _norm(valor):
 def _numero(valor):
     if valor is None or str(valor).strip() in ("", "-", "nan", "None"):
         return None
-    texto = str(valor).strip().replace(".", "").replace(",", ".")
+    if isinstance(valor, (int, float)):
+        return float(valor)
+    texto = str(valor).strip().replace("\u00a0", "").replace("R$", "").replace(" ", "")
+    if "," in texto:
+        texto = texto.replace(".", "").replace(",", ".")
     try:
         return float(texto)
     except (TypeError, ValueError):
-        try:
-            return float(valor)
-        except (TypeError, ValueError):
-            return None
+        return None
 
 def _get_colunas(headers):
     return {_norm(h): h for h in headers}
@@ -192,33 +193,46 @@ def importar_atlas(arquivo: Path):
                 cols = _get_colunas(leitor.fieldnames)
                 c_mun = _achar(cols, "municipio")
                 c_uf = _achar(cols, "uf", "estado")
-                c_ano = _achar(cols, "ano")
-                c_tipo = _achar(cols, "desastre", "tipo")
-                if not all((c_mun, c_uf, c_ano)):
-                    raise RuntimeError("Cabeçalho do Atlas não reconhecido: " + ", ".join(leitor.fieldnames))
-                con.execute("DELETE FROM desastres_municipio WHERE fonte=?", (fonte,))
+                c_data = _achar(cols, "data_evento", "data_ocorrencia", "data_do_evento")
+                c_tipo = _achar(cols, "descricao_tipologia", "tipologia", "desastre", "tipo")
+                if not all((c_mun, c_uf, c_data)):
+                    raise RuntimeError("Cabeçalho do Atlas não reconhecido. "
+                                       f"Município={c_mun}, UF={c_uf}, data={c_data}. "
+                                       "Colunas: " + ", ".join(leitor.fieldnames))
+                # Não apagar a versão anterior até validar e inserir a nova.
                 lote = []
+                por_ano = {}
                 for row in leitor:
                     municipio = str(row.get(c_mun, "") or "").strip()
                     uf = str(row.get(c_uf, "") or "").strip().upper()
-                    ano_raw = str(row.get(c_ano, "") or "").strip()
-                    ano_match = re.search(r"(?:19|20)\d{2}", ano_raw)
-                    if not municipio or not uf or not ano_match:
+                    data_raw = str(row.get(c_data, "") or "").strip()
+                    if not municipio or municipio.lower() in ("nan", "não informado", "nao informado") or len(uf) != 2:
                         continue
+                    data_evento = pd.to_datetime(data_raw, dayfirst=True, errors="coerce")
+                    if pd.isna(data_evento):
+                        data_evento = pd.to_datetime(data_raw, yearfirst=True, errors="coerce")
+                    if pd.isna(data_evento) or not 1991 <= int(data_evento.year) <= 2025:
+                        continue
+                    ano = int(data_evento.year)
                     def num(*terms):
                         return _numero(_col_val(row, cols, *terms))
                     lote.append((
-                        uf, municipio, int(ano_match.group(0)),
+                        uf, municipio, ano,
                         str(row.get(c_tipo, "") or "").strip() if c_tipo else "",
-                        num("mortos", "obitos"), num("feridos"), num("enfermos"),
-                        num("desabrigados"), num("desalojados"), num("afetados"),
-                        num("danos_materiais", "prejuizos", "valor_danos"),
+                        num("dh_mortos", "mortos", "obitos"),
+                        num("dh_feridos", "feridos"),
+                        num("dh_enfermos", "enfermos"),
+                        num("dh_desabrigados", "desabrigados"),
+                        num("dh_desalojados", "desalojados"),
+                        num("dh_outros_afetados", "outros_afetados", "afetados"),
+                        num("dm_valor_danos_materiais", "valor_danos_materiais", "danos_materiais", "valor_danos", "prejuizos"),
                         fonte, url, agora
                     ))
+                    por_ano[ano] = por_ano.get(ano, 0) + 1
                     if len(lote) >= 5000:
                         con.executemany("""
                             INSERT INTO desastres_municipio
-                            (uf,municipio,ano,tipo_desastre,mortos,feridos,enfermos,desabrigados,desalojados, outros_afetados,valor_danos,fonte,url_fonte,coletado_em)
+                            (uf,municipio,ano,tipo_desastre,mortos,feridos,enfermos,desabrigados,desalojados,outros_afetados,valor_danos,fonte,url_fonte,coletado_em)
                             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                         """, lote)
                         inseridos += len(lote)
@@ -230,6 +244,16 @@ def importar_atlas(arquivo: Path):
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """, lote)
                     inseridos += len(lote)
+                if inseridos == 0:
+                    raise RuntimeError("Nenhum registro válido do Atlas encontrado; base anterior preservada.")
+                # Mantém somente os registros recém-importados desta fonte.
+                con.execute("""
+                    DELETE FROM desastres_municipio
+                    WHERE fonte=? AND rowid NOT IN (
+                        SELECT rowid FROM desastres_municipio
+                        WHERE fonte=? ORDER BY rowid DESC LIMIT ?
+                    )
+                """, (fonte, fonte, inseridos))
                 break
         except UnicodeDecodeError:
             continue
