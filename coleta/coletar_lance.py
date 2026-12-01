@@ -155,6 +155,33 @@ def extrair_valor_praca(texto, numero):
 
     return ""
 
+def extrair_valor_avaliacao(texto, descricao=""):
+    """Extrai somente valor associado a um rótulo explícito de avaliação."""
+    padrao_valor = re.compile(
+        r"(?:R\\$\\s*)?((?:\\d{1,3}(?:\\.\\d{3})+|\\d+),\\d{2})"
+    )
+    fontes = [texto or "", descricao or ""]
+    rotulos = (
+        "valor de avaliacao",
+        "valor da avaliacao",
+        "avaliacao do imovel",
+        "avaliacao:",
+        "avaliacao "
+    )
+
+    for fonte in fontes:
+        for linha in fonte.splitlines():
+            linha_limpa = limpar(linha)
+            linha_norm = normalizar(linha_limpa)
+            if not any(rotulo in linha_norm for rotulo in rotulos):
+                continue
+            if "data" in linha_norm or "area" in linha_norm:
+                continue
+            resultado = padrao_valor.search(linha_limpa)
+            if resultado:
+                return resultado.group(1)
+    return ""
+
 
 def extrair_proxima_linha(texto, prefixo):
     linhas = [limpar(x) for x in texto.splitlines()]
@@ -369,6 +396,7 @@ def extrair_imovel(pagina, lote):
         r"MATR[IÍ]CULA\s+(\d+)"
     )
 
+    valor_avaliacao = extrair_valor_avaliacao(texto, descricao)
     valor_primeira = extrair_valor_praca(texto, 1)
     valor_segunda = extrair_valor_praca(texto, 2)
 
@@ -408,7 +436,7 @@ def extrair_imovel(pagina, lote):
         "Endereco": endereco,
         "Area_Terreno": area_terreno,
         "Area_Construida": area_construida,
-        "Valor_Avaliacao": "",
+        "Valor_Avaliacao": valor_avaliacao,
         "Data_Primeira_Praca": data_primeira,
         "Valor_Primeira_Praca": valor_primeira,
         "Data_Segunda_Praca": data_segunda,
