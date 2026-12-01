@@ -77,9 +77,18 @@ def geocodificar(endereco_completo: str, cache: dict):
     if chave in cache:
         return cache[chave]
     try:
-        r = requests.get(NOMINATIM, params={"q": endereco_completo, "format": "jsonv2", "limit": 1, "addressdetails": 1}, headers={"User-Agent": USER_AGENT}, timeout=25)
+        r = requests.get(
+            NOMINATIM,
+            params={"q": endereco_completo, "format": "jsonv2", "limit": 1, "addressdetails": 1},
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+            timeout=25
+        )
         r.raise_for_status()
-        itens = r.json()
+        try:
+            itens = r.json()
+        except ValueError:
+            detalhe = (r.text or "")[:160].replace("\\n", " ")
+            return {"erro": f"Resposta não JSON do Nominatim (HTTP {r.status_code}): {detalhe}"}
         resultado = None
         if itens:
             item = itens[0]
