@@ -20,6 +20,7 @@ from docx.shared import Cm, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 from relatorios.inteligencia_economica_ibge import adicionar_indicadores_economicos
+from relatorios.inteligencia_territorial import adicionar_indicadores_territoriais
 
 PASTA_PROJETO = Path(__file__).resolve().parents[1]
 PASTA_CACHE = PASTA_PROJETO / "relatorios" / "cache_geografico"
@@ -296,6 +297,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
     for i, row in enumerate(registros, 1):
         doc.add_heading(f"Imóvel {i:03d} — código {_texto(row.get('Codigo_Imovel'))}", level=2)
         adicionar_indicadores_economicos(doc, row, cache_economico)
+        adicionar_indicadores_territoriais(doc, row)
         doc.add_paragraph(f"{_texto(row.get('Tipo_Imovel'))} | {_texto(row.get('Bairro'))} | {_texto(row.get('Municipio'))}/{_texto(row.get('Estado'))}")
         doc.add_paragraph(f"Endereço: {_texto(row.get('Endereco'))}")
         codigo_poi = _texto(row.get('Codigo_Imovel'))
