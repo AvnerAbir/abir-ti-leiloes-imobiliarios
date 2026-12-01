@@ -391,30 +391,12 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
             print(f'AVISO: base geografica: {erro}')
     cache = _cache_ler()
     cache_economico = {}
-    # INTEGRACAO POIS GO ABIR TI
-    pontos_por_imovel = {}
-    try:
-        import sqlite3
-        with sqlite3.connect(PASTA_PROJETO / 'relatorios' / 'base_geografica.db') as con:
-            dados_poi = con.execute("SELECT codigo_imovel, categoria, nome, distancia_m FROM pontos_interesse_proximidade_go WHERE nome IS NOT NULL AND TRIM(nome) <> '' AND LOWER(TRIM(nome)) NOT IN ('nan','none','null') ORDER BY codigo_imovel, categoria, distancia_m").fetchall()
-        for cod, categoria, nome, distancia in dados_poi:
-            pontos_por_imovel.setdefault(str(cod), []).append((categoria, nome, distancia))
-    except Exception as erro:
-        print(f'AVISO: pontos de interesse não carregados: {erro}')
     for i, row in enumerate(registros, 1):
         doc.add_heading(f"Imóvel {i:03d} — código {_texto(row.get('Codigo_Imovel'))}", level=2)
         adicionar_indicadores_economicos(doc, row, cache_economico)
         adicionar_indicadores_territoriais(doc, row)
         doc.add_paragraph(f"{_texto(row.get('Tipo_Imovel'))} | {_texto(row.get('Bairro'))} | {_texto(row.get('Municipio'))}/{_texto(row.get('Estado'))}")
         doc.add_paragraph(f"Endereço: {_texto(row.get('Endereco'))}")
-        codigo_poi = _texto(row.get('Codigo_Imovel'))
-        pontos_proximos = pontos_por_imovel.get(codigo_poi, [])
-        if pontos_proximos:
-            doc.add_paragraph('Pontos de interesse próximos — referência aproximada da via')
-            for categoria_poi, nome_poi, distancia_poi in pontos_proximos:
-                doc.add_paragraph(f'{categoria_poi}: {nome_poi} — aproximadamente {distancia_poi} m')
-        else:
-            doc.add_paragraph('Pontos de interesse próximos: sem correspondência calculada para este imóvel.')
         codigo_geo = _texto(row.get('Codigo_Imovel'))
         referencia_geo = correspondencias.get(codigo_geo)
         estado_geo = _texto(row.get('Estado')).strip().upper()
