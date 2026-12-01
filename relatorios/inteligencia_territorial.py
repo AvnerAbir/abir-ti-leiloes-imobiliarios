@@ -274,20 +274,26 @@ def atualizar_bases(anos_sinesp=(2026,), incluir_atlas=True):
     return resultados
 
 def consultar_municipio(municipio: str, uf: str):
-    """Retorna indicadores de segurança e desastres para município/UF."""
+    """Retorna indicadores de segurança e desastres com comparação sem acentos."""
     con = conectar()
     try:
+        # As bases oficiais podem registrar municípios sem acentos ou com
+        # pequenas diferenças de grafia. Normaliza somente a chave de busca;
+        # preserva os nomes originais exibidos no relatório.
+        con.create_function("abir_norm", 1, _norm)
         seguranca = pd.read_sql_query("""
             SELECT periodo, evento, total_ocorrencias, total_vitimas, abrangencia, fonte, url_fonte
             FROM seguranca_municipio
-            WHERE upper(uf)=upper(?) AND upper(municipio)=upper(?)
+            WHERE upper(trim(uf))=upper(trim(?))
+              AND abir_norm(municipio)=abir_norm(?)
             ORDER BY periodo DESC, evento
         """, con, params=(uf, municipio))
         desastres = pd.read_sql_query("""
             SELECT ano, tipo_desastre, mortos, feridos, enfermos, desabrigados,
                    desalojados, outros_afetados, valor_danos, fonte, url_fonte
             FROM desastres_municipio
-            WHERE upper(uf)=upper(?) AND upper(municipio)=upper(?)
+            WHERE upper(trim(uf))=upper(trim(?))
+              AND abir_norm(municipio)=abir_norm(?)
             ORDER BY ano DESC
         """, con, params=(uf, municipio))
         fontes = pd.read_sql_query("SELECT fonte,periodo,registros,atualizado_em,status,detalhe,url_fonte FROM atualizacoes_fontes", con)
