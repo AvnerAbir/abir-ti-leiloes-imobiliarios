@@ -1124,6 +1124,11 @@ else:
             "Geração a partir dos imóveis selecionados. Consulta indicadores econômicos municipais no IBGE, "
             "mas não executa geocodificação nem pesquisa de serviços no entorno. Inclui links para anúncio e mapa."
         )
+        st.warning(
+            "O link público permite que qualquer pessoa que o receba visualize o relatório. "
+            "Nesta fase, o arquivo também ficará armazenado no repositório público do ABIR TI. "
+            "Não inclua dados pessoais ou informações que não devam ser divulgadas."
+        )
         if st.button(
             "Gerar relatório HTML",
             key="gerar_relatorio_html_abir_v1",
@@ -1140,17 +1145,49 @@ else:
                         arquivo_html = gerar_relatorio_html(dados_selecionados)
                     if not arquivo_html or "<!doctype html>" not in arquivo_html[:100].lower():
                         raise RuntimeError("O gerador não retornou um HTML válido.")
+                    st.session_state["abir_html_gerado"] = arquivo_html
+                    st.session_state.pop("abir_html_link_publico", None)
                     st.success("Relatório HTML gerado.")
-                    st.download_button(
-                        "📥 Baixar relatório HTML",
-                        data=arquivo_html.encode("utf-8"),
-                        file_name="relatorio_inteligencia_abir.html",
-                        mime="text/html",
-                        key="download_relatorio_html_abir_v1",
-                        use_container_width=True
-                    )
                 except Exception as exc:
                     st.error(f"Não foi possível gerar o relatório HTML: {type(exc).__name__}: {exc}")
+
+        arquivo_html_atual = st.session_state.get("abir_html_gerado")
+        if arquivo_html_atual:
+            st.download_button(
+                "📥 Baixar relatório HTML",
+                data=arquivo_html_atual.encode("utf-8"),
+                file_name="relatorio_inteligencia_abir.html",
+                mime="text/html",
+                key="download_relatorio_html_abir_v2",
+                use_container_width=True
+            )
+            if st.button(
+                "🔗 Criar link público para compartilhar",
+                key="publicar_relatorio_html_abir_v1",
+                use_container_width=True
+            ):
+                try:
+                    from relatorios.publicador_html_github import publicar_relatorio_html
+                    with st.spinner("Publicando relatório e criando link compartilhável..."):
+                        link_publico = publicar_relatorio_html(
+                            arquivo_html_atual,
+                            token=st.secrets.get("github_token", ""),
+                            owner=st.secrets.get("github_owner", "AvnerAbir"),
+                            repo=st.secrets.get("github_repo", "abir-ti-leiloes-imobiliarios"),
+                            branch=st.secrets.get("github_branch", "main"),
+                        )
+                    st.session_state["abir_html_link_publico"] = link_publico
+                    st.success("Relatório publicado. O link pode ser compartilhado.")
+                except Exception as exc:
+                    st.error(f"Não foi possível publicar o relatório: {type(exc).__name__}: {exc}")
+            link_publico_atual = st.session_state.get("abir_html_link_publico")
+            if link_publico_atual:
+                st.text_input(
+                    "Link público do relatório — copie e envie ao destinatário",
+                    value=link_publico_atual,
+                    key="campo_link_publico_relatorio_abir",
+                )
+                st.markdown(f"[Abrir relatório publicado]({link_publico_atual})")
 
     # ------------------------------------------------------
     # FICHA COMPLETA
