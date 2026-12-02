@@ -227,7 +227,10 @@ def buscar_pib_per_capita(codigo, cache):
             break
 
     _cache_salvar(chave, resultado, cache)
-    return resultado(valor, casas=2):
+    return resultado
+
+
+def formatar_numero(valor, casas=2):
     return f"{valor:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
