@@ -97,7 +97,7 @@ def test_html_generation_escapes_content_and_deduplicates_municipal_calls(monkey
     out = html.gerar_relatorio_html(sample_df())
     assert out.lower().startswith("<!doctype html>")
     assert out.count('class="property"') == 2
-    assert out.count("econ-card") == 1
+    assert out.count("<article class='econ-card'>") == 1
     assert calls == {"localizar": 1, "pib": 1, "pc": 1}
     assert "javascript:alert(1)" not in out
     assert "TESTE-001" in out and "TESTE-002" in out
