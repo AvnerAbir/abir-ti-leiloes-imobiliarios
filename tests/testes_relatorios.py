@@ -215,6 +215,18 @@ def test_base_consolidada_carregada_pelo_app_tem_campos_essenciais():
         "duplicatas_fonte_codigo": int(df.duplicated(subset=["Site_Origem", "Codigo_Imovel"]).sum()),
         "data_captura_preenchida": int(df["Data_Captura"].astype(str).str.strip().ne("").sum()) if "Data_Captura" in df else None,
     })
+    ufs_validas = {"AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"}
+    ufs_invalidas = df.loc[
+        df["Estado"].astype(str).str.strip().ne("")
+        & ~df["Estado"].astype(str).str.strip().isin(ufs_validas),
+        ["Site_Origem", "Codigo_Imovel", "Estado", "Municipio", "Link"]
+    ]
+    duplicados = df.loc[
+        df.duplicated(subset=["Site_Origem", "Codigo_Imovel"], keep=False),
+        ["Site_Origem", "Codigo_Imovel", "Tipo_Imovel", "Estado", "Municipio", "Link"]
+    ]
+    print("UFs não reconhecidas (amostra):", ufs_invalidas.head(20).to_dict(orient="records"))
+    print("Chaves fonte+código repetidas (amostra):", duplicados.head(30).to_dict(orient="records"))
 
 
 def test_informacao_cache_informa_data_e_vencimento(monkeypatch, tmp_path):
