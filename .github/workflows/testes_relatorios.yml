@@ -29,3 +29,26 @@ jobs:
           pip install pandas requests python-docx "qrcode[pil]" pytest streamlit openpyxl
       - name: Executar testes sintéticos
         run: PYTHONPATH=. pytest -q tests/testes_relatorios.py
+      - name: Verificar APIs oficiais do IBGE em tempo real
+        run: |
+          python - <<'PY'
+          import requests
+          base = "https://servicodados.ibge.gov.br/api"
+          headers = {"Accept": "application/json", "User-Agent": "ABIR-TI-tests/1.0"}
+          checks = {
+              "localidades": f"{base}/v1/localidades/municipios?nome=Feira%20de%20Santana",
+              "pib_sidra": f"{base}/v3/agregados/5938/periodos/-1/variaveis/37?localidades=N6%5B2910800%5D&view=flat",
+              "pib_per_capita_7_digitos": f"{base}/v1/pesquisas/-/indicadores/47001/resultados/2910800",
+              "pib_per_capita_6_digitos": f"{base}/v1/pesquisas/-/indicadores/47001/resultados/29108",
+          }
+          for nome, url in checks.items():
+              try:
+                  response = requests.get(url, headers=headers, timeout=(10, 30))
+                  print(f"{nome}: HTTP {response.status_code}; bytes={len(response.content)}")
+                  response.raise_for_status()
+                  payload = response.json()
+                  print(f"{nome}: tipo={type(payload).__name__}; amostra={str(payload)[:700]}")
+              except Exception as exc:
+                  print(f"{nome}: FALHA {type(exc).__name__}: {exc}")
+                  raise
+          PY
