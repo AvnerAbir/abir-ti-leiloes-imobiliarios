@@ -143,7 +143,7 @@ def test_html_generation_escapes_content_and_deduplicates_municipal_calls(monkey
     assert "Imóvel 001 — código TESTE-001" in out
     assert "Panorama de violência letal" in out
     assert "Médio" in out and "12,5" in out
-    assert "não é classificação oficial" in out
+    assert "Não é classificação oficial" in out
 
 
 def test_html_handles_empty_dataframe(monkeypatch):
