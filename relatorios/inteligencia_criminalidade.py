@@ -23,7 +23,8 @@ URL_MUNICIPIOS = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios
 PASTA_CACHE = Path(__file__).resolve().parent / "cache_criminalidade"
 ARQUIVO_CACHE = PASTA_CACHE / "ipea_atlas_municipios.json"
 USER_AGENT = "ABIR-TI-Relatorios/1.0"
-TIMEOUT = (5, 20)\nCACHE_TTL_DIAS = 90
+TIMEOUT = (5, 20)
+CACHE_TTL_DIAS = 90
 
 
 def _normalizar(valor):
