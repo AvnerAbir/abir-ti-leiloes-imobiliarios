@@ -35,6 +35,20 @@ def sample_df():
     ])
 
 
+
+def test_ibge_cache_is_reused_for_thirty_days_and_expires(monkeypatch):
+    chave = "teste_cache_30_dias_abir"
+    ibge._CACHE_IBGE.pop(chave, None)
+    agora = [1_000_000.0]
+    monkeypatch.setattr(ibge.time, "time", lambda: agora[0])
+    ibge._cache_salvar(chave, {"valor": 123}, {})
+    assert ibge._cache_obter(chave, {}) == {"valor": 123}
+    agora[0] += ibge.CACHE_TTL_SEGUNDOS - 1
+    assert ibge._cache_obter(chave, {}) == {"valor": 123}
+    agora[0] += 2
+    assert ibge._cache_obter(chave, {}) is None
+
+
 def test_normalizar_and_uf():
     assert ibge.normalizar("  Feira   de SANTANA ") == "feira de santana"
     assert ibge.obter_uf("Bahia") == "BA"
