@@ -59,23 +59,37 @@ def _cache_persistir():
             print(f"AVISO - não foi possível gravar o cache IBGE: {erro}")
 
 
-def _cache_obter(chave, cache_local=None):
+def _cache_obter(chave, cache_local=None, permitir_vencido=False):
+    """Retorna cache válido; opcionalmente permite recuperar valor vencido como contingência."""
     _cache_carregar()
     agora = time.time()
     with _CACHE_LOCK:
         item = _CACHE_IBGE.get(chave)
         if item:
-            idade = agora - float(item.get("consultado_em", 0))
-            if idade < CACHE_TTL_SEGUNDOS:
+            try:
+                idade = agora - float(item.get("consultado_em", 0))
+            except (TypeError, ValueError):
+                idade = float("inf")
+            if idade < CACHE_TTL_SEGUNDOS or permitir_vencido:
                 return item.get("valor")
-            _CACHE_IBGE.pop(chave, None)
+            # Preserva o último valor válido para contingência se a API falhar.
+            return None
         if cache_local is not None and chave in cache_local:
-            valor = cache_local[chave]
-            if valor is not None:
-                _CACHE_IBGE[chave] = {"consultado_em": agora, "valor": valor}
-                _cache_persistir()
-                return valor
+            return cache_local[chave]
     return None
+
+
+def _cache_data_consulta(chave):
+    """Data da última consulta bem-sucedida armazenada, em ISO 8601."""
+    _cache_carregar()
+    with _CACHE_LOCK:
+        item = _CACHE_IBGE.get(chave)
+        if not item:
+            return None
+        try:
+            return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(float(item["consultado_em"])))
+        except (KeyError, TypeError, ValueError, OSError):
+            return None
 
 
 def _cache_salvar(chave, valor, cache_local=None):
@@ -112,14 +126,20 @@ def obter_uf(estado):
 
 def localizar_municipio(municipio, uf, cache):
     chave = f"ibge_municipio:{normalizar(municipio)}:{uf}"
+    valor_antigo = _cache_obter(chave, cache, permitir_vencido=True)
     valor_cache = _cache_obter(chave, cache)
     if valor_cache is not None:
         return valor_cache
-    resposta = requests.get(
-        URL_LOCALIDADES, params={"nome": municipio},
-        headers=HEADERS, timeout=(5, 20)
-    )
-    resposta.raise_for_status()
+    try:
+        resposta = requests.get(
+            URL_LOCALIDADES, params={"nome": municipio},
+            headers=HEADERS, timeout=(5, 20)
+        )
+        resposta.raise_for_status()
+    except requests.RequestException:
+        if valor_antigo is not None:
+            return valor_antigo
+        raise
     for item in resposta.json():
         regiao = item.get("microrregiao") or {}
         uf_item = (regiao.get("mesorregiao") or {}).get("UF", {}).get("sigla")
@@ -130,7 +150,7 @@ def localizar_municipio(municipio, uf, cache):
             codigo = str(item["id"])
             _cache_salvar(chave, codigo, cache)
             return codigo
-    return None
+    return valor_antigo if valor_antigo is not None else None
 
 
 def _numero_ibge(valor):
@@ -147,35 +167,46 @@ def _numero_ibge(valor):
 def buscar_pib(codigo, cache):
     """Consulta o PIB municipal na tabela 5938, variável 37 (mil reais)."""
     chave = f"ibge_pib_municipal:{codigo}"
+    valor_antigo = _cache_obter(chave, cache, permitir_vencido=True)
     valor_cache = _cache_obter(chave, cache)
     if valor_cache is not None:
         return valor_cache
 
-    url = f"{URL_AGREGADOS}/5938/periodos/-1/variaveis/37"
-    resposta = requests.get(
-        url,
-        params={"localidades": f"N6[{codigo}]", "view": "flat"},
-        headers=HEADERS,
-        timeout=(5, 25)
-    )
-    resposta.raise_for_status()
-    dados = resposta.json()
-    resultado = None
-
-    # Em view=flat, o primeiro objeto contém os metadados/cabeçalhos;
-    # os seguintes são observações. A coluna V contém o valor.
-    linhas = dados[1:] if isinstance(dados, list) else []
-    for item in linhas:
-        valor = _numero_ibge(item.get("V"))
-        if valor is None:
-            continue
-        ano = next(
-            (str(v) for v in item.values()
-             if re.fullmatch(r"20\d{2}", str(v))),
-            "Não identificado"
+    try:
+        url = f"{URL_AGREGADOS}/5938/periodos/-1/variaveis/37"
+        resposta = requests.get(
+            url,
+            params={"localidades": f"N6[{codigo}]", "view": "flat"},
+            headers=HEADERS,
+            timeout=(5, 25)
         )
-        resultado = {"ano": ano, "pib_mil_reais": valor}
-        break
+        resposta.raise_for_status()
+        dados = resposta.json()
+        resultado = None
+    
+        # Em view=flat, o primeiro objeto contém os metadados/cabeçalhos;
+        # os seguintes são observações. A coluna V contém o valor.
+        linhas = dados[1:] if isinstance(dados, list) else []
+        for item in linhas:
+            valor = _numero_ibge(item.get("V"))
+            if valor is None:
+                continue
+            ano = next(
+                (str(v) for v in item.values()
+                 if re.fullmatch(r"20\d{2}", str(v))),
+                "Não identificado"
+            )
+            resultado = {"ano": ano, "pib_mil_reais": valor}
+            break
+    
+    
+    except requests.RequestException:
+        if valor_antigo is not None:
+            return valor_antigo
+        raise
+
+    if resultado is None and valor_antigo is not None:
+        resultado = valor_antigo
 
     _cache_salvar(chave, resultado, cache)
     return resultado
@@ -184,6 +215,7 @@ def buscar_pib(codigo, cache):
 def buscar_pib_per_capita(codigo, cache):
     """Consulta o indicador IBGE 47001 pelo código municipal de sete dígitos."""
     chave = f"ibge_pib_per_capita:{codigo}"
+    valor_antigo = _cache_obter(chave, cache, permitir_vencido=True)
     valor_cache = _cache_obter(chave, cache)
     if valor_cache is not None:
         return valor_cache
@@ -191,40 +223,50 @@ def buscar_pib_per_capita(codigo, cache):
     # A rota de resultados por indicador usa o código municipal completo
     # de sete dígitos retornado pela API Localidades (ex.: 2910800).
     codigo_api = str(codigo).strip().zfill(7)
-    url = f"{URL_INDICADORES}/-/indicadores/47001/resultados/{codigo_api}"
-    resposta = requests.get(
-        url, headers=HEADERS, timeout=(5, 20)
-    )
-    resposta.raise_for_status()
-    dados = resposta.json()
+    try:
+        url = f"{URL_INDICADORES}/-/indicadores/47001/resultados/{codigo_api}"
+        resposta = requests.get(
+            url, headers=HEADERS, timeout=(5, 20)
+        )
+        resposta.raise_for_status()
+        dados = resposta.json()
+    
+        resultado = None
+        for indicador in dados if isinstance(dados, list) else []:
+            if str(indicador.get("id")) != "47001":
+                continue
+            for serie in indicador.get("res", []):
+                localidade = serie.get("localidade", "")
+                if isinstance(localidade, dict):
+                    localidade = localidade.get("id") or localidade.get("codigo") or ""
+                if str(localidade) != codigo_api:
+                    continue
+                valores = serie.get("res", {})
+                if not isinstance(valores, dict):
+                    continue
+                anos_validos = sorted(
+                    (ano for ano, valor in valores.items()
+                     if re.fullmatch(r"20\d{2}", str(ano))
+                     and str(valor).strip() not in ("", "-", "..", "...", "X")),
+                    reverse=True
+                )
+                if anos_validos:
+                    ano = anos_validos[0]
+                    valor = _numero_ibge(valores[ano])
+                    if valor is not None:
+                        resultado = {"ano": ano, "pib_per_capita": valor}
+                        break
+            if resultado:
+                break
+    
+    
+    except requests.RequestException:
+        if valor_antigo is not None:
+            return valor_antigo
+        raise
 
-    resultado = None
-    for indicador in dados if isinstance(dados, list) else []:
-        if str(indicador.get("id")) != "47001":
-            continue
-        for serie in indicador.get("res", []):
-            localidade = serie.get("localidade", "")
-            if isinstance(localidade, dict):
-                localidade = localidade.get("id") or localidade.get("codigo") or ""
-            if str(localidade) != codigo_api:
-                continue
-            valores = serie.get("res", {})
-            if not isinstance(valores, dict):
-                continue
-            anos_validos = sorted(
-                (ano for ano, valor in valores.items()
-                 if re.fullmatch(r"20\d{2}", str(ano))
-                 and str(valor).strip() not in ("", "-", "..", "...", "X")),
-                reverse=True
-            )
-            if anos_validos:
-                ano = anos_validos[0]
-                valor = _numero_ibge(valores[ano])
-                if valor is not None:
-                    resultado = {"ano": ano, "pib_per_capita": valor}
-                    break
-        if resultado:
-            break
+    if resultado is None and valor_antigo is not None:
+        resultado = valor_antigo
 
     _cache_salvar(chave, resultado, cache)
     return resultado
