@@ -50,4 +50,28 @@ jobs:
           print("PIB municipal:", pib)
           print("PIB per capita:", per_capita)
           print("Resultado: APIs oficiais acessíveis e dados interpretados pelo módulo ABIR TI.")
+          # Geração integrada de HTML e Word com a resposta real do IBGE,
+          # usando um imóvel sintético e sem executar pesquisa geográfica.
+          import io
+          import zipfile
+          import pandas as pd
+          from relatorios import gerador_relatorio_abir as word
+          from relatorios.gerador_relatorio_html import gerar_relatorio_html
+          word.adicionar_indicadores_territoriais = lambda doc, row: None
+          amostra = pd.DataFrame([{
+              "Estado": "BA", "Municipio": "Feira de Santana",
+              "Tipo_Imovel": "Apartamento sintético", "Site_Origem": "Teste",
+              "Modalidade": "Judicial", "Bairro": "Centro",
+              "Endereco": "Endereço sintético", "Valor_Avaliacao": "300000",
+              "Valor_Primeira_Praca": "200000", "Valor_Segunda_Praca": "",
+              "Lance_Inicial": "180000", "Link": "https://example.invalid/teste",
+              "Codigo_Imovel": "TESTE-SINTETICO", "Classificacao": "Completo",
+          }])
+          html = gerar_relatorio_html(amostra)
+          assert "35.449,37" in html and "Consultado em" in html, "HTML não incorporou indicador real/data da consulta"
+          docx = word.gerar_relatorio(amostra, consultar_geografia=False)
+          with zipfile.ZipFile(io.BytesIO(docx)) as arquivo:
+              texto_docx = arquivo.read("word/document.xml").decode("utf-8")
+          assert "35.449,37" in texto_docx and "Consulta ao IBGE" in texto_docx, "Word não incorporou indicador real/data da consulta"
+          print("RELATÓRIOS REAIS: HTML e DOCX gerados com indicador IBGE e data da consulta.")
           PY
