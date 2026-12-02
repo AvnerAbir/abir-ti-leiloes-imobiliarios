@@ -35,7 +35,7 @@ def localizar_municipio(municipio, uf, cache):
     chave = f"ibge_municipio:{normalizar(municipio)}:{uf}"
     if chave in cache:
         return cache[chave]
-    resposta = requests.get(URL_LOCALIDADES, params={"nome": municipio}, timeout=(2, 3))
+    resposta = requests.get(URL_LOCALIDADES, params={"nome": municipio}, timeout=(5, 15))
     resposta.raise_for_status()
     for item in resposta.json():
         regiao = item.get("microrregiao") or {}
@@ -75,10 +75,11 @@ def buscar_pib_per_capita(codigo, cache):
     if chave in cache:
         return cache[chave]
 
-    # API de Pesquisas do IBGE: indicador 47001 (PIB per capita).
-    # A API de Pesquisas do IBGE usa o código municipal completo de
-    # sete dígitos (ex.: Feira de Santana/BA = 2910800).
-    codigo_api = str(codigo).strip().zfill(7)
+    # A API de Pesquisas do IBGE (indicador 47001) usa os seis primeiros
+    # dígitos do código municipal de sete dígitos retornado pela API Localidades.
+    # Ex.: Feira de Santana/BA: 2910800 -> 291080.
+    # Atenção: o SIDRA (PIB total) continua recebendo os sete dígitos.
+    codigo_api = str(codigo).strip().zfill(7)[:6]
     url = f"{URL_INDICADORES}/47001/resultados/{codigo_api}"
     resposta = requests.get(
         url,
