@@ -1,4 +1,4 @@
-﻿
+
 import json
 import hashlib
 import hmac
@@ -770,6 +770,75 @@ st.write(
 )
 
 
+# Identificação estável dos imóveis selecionados para o relatório.
+if "abir_imoveis_selecionados" not in st.session_state:
+    st.session_state["abir_imoveis_selecionados"] = set()
+
+def _id_imovel_abir(registro):
+    partes = [
+        registro.get("Site_Origem", ""), registro.get("Codigo_Imovel", ""),
+        registro.get("Codigo_Leilao", ""), registro.get("Numero_Lote", ""),
+        registro.get("Estado", ""), registro.get("Municipio", ""),
+        registro.get("Endereco", ""), registro.get("Link", "")
+    ]
+    normalizadas = [
+        str(parte).strip().casefold() for parte in partes
+        if str(parte).strip().casefold() not in ("", "nan", "none", "null")
+    ]
+    return hashlib.sha1("|".join(normalizadas).encode("utf-8")).hexdigest()
+
+def _chave_selecao_abir(registro, indice=None):
+    return "abir_selecionar_" + _id_imovel_abir(registro)
+
+
+# RELATÓRIO WORD — acesso junto aos resultados da pesquisa.
+ids_selecionados = st.session_state.get("abir_imoveis_selecionados", set())
+mascara_selecionados = resultado.apply(
+    lambda linha: _id_imovel_abir(linha) in ids_selecionados, axis=1
+)
+dados_selecionados = resultado.loc[mascara_selecionados].copy()
+if not dados_selecionados.empty:
+    dados_selecionados["_id_relatorio_abir"] = dados_selecionados.apply(_id_imovel_abir, axis=1)
+    dados_selecionados = dados_selecionados.drop_duplicates(
+        subset=["_id_relatorio_abir"], keep="first"
+    ).drop(columns=["_id_relatorio_abir"])
+quantidade_selecionada = len(dados_selecionados)
+
+st.divider()
+with st.expander("📊 Relatório Word — Inteligência Imobiliária", expanded=True):
+    st.write(f"Imóveis selecionados para o relatório: **{quantidade_selecionada}**")
+    st.caption("Marque os imóveis nas caixas de seleção dos resultados abaixo.")
+    incluir_geografia = st.checkbox(
+        "Incluir pesquisa geográfica no OpenStreetMap",
+        value=True, key="geografia_relatorio_abir_v4"
+    )
+    if incluir_geografia:
+        st.caption("Equipamentos e serviços próximos serão pesquisados quando houver endereço ou bairro localizável. Segurança pública e Defesa Civil permanecem como estatísticas municipais.")
+    if st.button(
+        "Gerar relatório Word", key="gerar_relatorio_abir_v2",
+        disabled=quantidade_selecionada == 0 or quantidade_selecionada > 100,
+        use_container_width=True
+    ):
+        try:
+            from relatorios.gerador_relatorio_abir import gerar_relatorio
+            with st.spinner("Gerando o relatório Word..."):
+                arquivo_docx = gerar_relatorio(
+                    dados_selecionados, consultar_geografia=incluir_geografia,
+                    limite_geografia=10 if incluir_geografia else None
+                )
+            st.success("Relatório gerado com sucesso!")
+            st.download_button(
+                "📥 Baixar relatório Word", data=arquivo_docx,
+                file_name="relatorio_inteligencia_abir.docx",
+                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                key="download_relatorio_abir_v2", use_container_width=True
+            )
+        except Exception as exc:
+            st.error(f"Não foi possível gerar o relatório: {type(exc).__name__}: {exc}")
+            st.exception(exc)
+
+
+
 if resultado.empty:
 
     st.info("Nenhum imóvel corresponde aos filtros selecionados.")
@@ -989,107 +1058,6 @@ else:
                         use_container_width=True
                     )
 
-
-    # ------------------------------------------------------
-    # RELATORIOS INTELIGENTES ABIR TI
-    # ------------------------------------------------------
-
-    # Permite zerar seleções antigas que possam ter permanecido
-    # após alterar filtros ou fazer uma nova pesquisa.
-    if st.button("Limpar toda a seleção de imóveis", key="limpar_selecao_relatorio_abir"):
-        st.session_state["abir_imoveis_selecionados"] = set()
-        for chave_estado in list(st.session_state.keys()):
-            if str(chave_estado).startswith("abir_selecionar_"):
-                st.session_state[chave_estado] = False
-        st.rerun()
-
-    ids_selecionados = st.session_state.get(
-        "abir_imoveis_selecionados", set()
-    )
-
-    mascara_selecionados = resultado.apply(
-        lambda linha: _id_imovel_abir(linha) in ids_selecionados,
-        axis=1
-    )
-
-    dados_selecionados = resultado.loc[mascara_selecionados].copy()
-    # Evita contar duas vezes o mesmo registro lógico se a base consolidada
-    # trouxer linhas repetidas com a mesma chave de identificação.
-    if not dados_selecionados.empty:
-        dados_selecionados["_id_relatorio_abir"] = dados_selecionados.apply(
-            _id_imovel_abir, axis=1
-        )
-        dados_selecionados = dados_selecionados.drop_duplicates(
-            subset=["_id_relatorio_abir"], keep="first"
-        ).drop(columns=["_id_relatorio_abir"])
-    quantidade_selecionada = len(dados_selecionados)
-
-    st.divider()
-
-    with st.expander(
-        "\U0001F4CA Relatórios Inteligentes — financeiro e geográfico",
-        expanded=True
-    ):
-
-        st.write(
-            f"Im\u00f3veis selecionados: **{quantidade_selecionada}**"
-        )
-
-        if quantidade_selecionada == 0:
-            st.info(
-                "Selecione os im\u00f3veis desejados nos cart\u00f5es acima."
-            )
-
-        elif quantidade_selecionada > 100:
-            st.warning(
-                "O limite \u00e9 de 100 im\u00f3veis por relat\u00f3rio. "
-                "Reduza a sele\u00e7\u00e3o para continuar."
-            )
-
-        incluir_geografia = st.checkbox(
-            "Incluir pesquisa geogr\u00e1fica no OpenStreetMap",
-            value=True,
-            key="geografia_relatorio_abir_v4"
-        )
-
-        if incluir_geografia:
-            st.info(
-                "A pesquisa geográfica será limitada aos primeiros "
-                "Equipamentos e serviços públicos próximos serão pesquisados em até 5 km, "
-                "quando houver endereço ou bairro localizável. "
-                "Segurança pública e Defesa Civil permanecem como estatísticas municipais."
-            )
-
-    # Botão fora do expander para permanecer visível em qualquer estado da seção.
-    st.markdown("### Gerar arquivo")
-    if st.button(
-        "Gerar relatório Word",
-        key="gerar_relatorio_abir_v2",
-        disabled=quantidade_selecionada == 0 or quantidade_selecionada > 100,
-        use_container_width=True
-    ):
-        try:
-            from relatorios.gerador_relatorio_abir import gerar_relatorio
-
-            with st.spinner("Gerando o Word com consultas geográficas rápidas e limitadas..."):
-                arquivo_docx = gerar_relatorio(
-                    dados_selecionados,
-                    consultar_geografia=incluir_geografia,
-                    limite_geografia=10 if incluir_geografia else None
-                )
-
-            st.success("Relatório gerado com sucesso!")
-            st.download_button(
-                "📥 Baixar relatório Word",
-                data=arquivo_docx,
-                file_name="relatorio_inteligencia_abir.docx",
-                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                key="download_relatorio_abir_v2",
-                use_container_width=True
-            )
-        except Exception as exc:
-            st.error(f"Não foi possível gerar o relatório: {type(exc).__name__}: {exc}")
-            st.exception(exc)
 
     # ------------------------------------------------------
     # FICHA COMPLETA
