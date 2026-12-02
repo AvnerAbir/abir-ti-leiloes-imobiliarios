@@ -105,15 +105,15 @@ def buscar_pib(codigo, cache):
 
 
 def buscar_pib_per_capita(codigo, cache):
-    """Consulta o indicador IBGE 47001, usando o código municipal de seis dígitos."""
+    """Consulta o indicador IBGE 47001 pelo código municipal de sete dígitos."""
     chave = f"ibge_pib_per_capita:{codigo}"
     if chave in cache:
         return cache[chave]
 
-    # A API de Pesquisas usa o código municipal de seis dígitos
-    # (ex.: Feira de Santana: 2910800 na API Localidades -> 291080).
-    codigo_api = str(codigo).strip().zfill(7)[:6]
-    url = f"{URL_INDICADORES}/-/indicadores/47001/resultados/{codigo_api}"
+    # A API de Pesquisas usa o código municipal completo de sete dígitos,
+    # igual ao retornado pela API Localidades (ex.: Feira de Santana 2910800).
+    codigo_api = str(codigo).strip().zfill(7)
+    url = f"{URL_INDICADORES}/-/periodos/all/indicadores/47001/resultados/{codigo_api}"
     resposta = requests.get(
         url, headers=HEADERS, timeout=(5, 20)
     )
