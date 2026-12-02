@@ -14,34 +14,79 @@ URL_AGREGADOS = "https://servicodados.ibge.gov.br/api/v3/agregados"
 URL_INDICADORES = "https://servicodados.ibge.gov.br/api/v1/pesquisas"
 HEADERS = {"Accept": "application/json", "User-Agent": "ABIR-TI/1.0"}
 
-# Cache em memória por 30 dias. Só resultados válidos são armazenados:
-# falhas de rede e respostas vazias podem ser tentadas novamente.
-CACHE_TTL_SEGUNDOS = 30 * 24 * 60 * 60
+# Cache persistente por 90 dias. Somente resultados válidos são gravados.
+# Em ambientes efêmeros, o cache pode ser perdido após reinicializações/redeploys.
+from pathlib import Path
+import json
+import os
+import threading
+
+CACHE_TTL_SEGUNDOS = 90 * 24 * 60 * 60
 _CACHE_IBGE = {}
+_CACHE_CARREGADO = False
+_CACHE_LOCK = threading.RLock()
+CACHE_ARQUIVO = Path(
+    os.environ.get("ABIR_CACHE_IBGE", str(Path(__file__).with_name("cache_indicadores_ibge.json")))
+)
+
+
+def _cache_carregar():
+    global _CACHE_CARREGADO
+    with _CACHE_LOCK:
+        if _CACHE_CARREGADO:
+            return
+        try:
+            if CACHE_ARQUIVO.exists():
+                dados = json.loads(CACHE_ARQUIVO.read_text(encoding="utf-8"))
+                if isinstance(dados, dict):
+                    _CACHE_IBGE.update(dados)
+        except (OSError, ValueError, TypeError) as erro:
+            print(f"AVISO - não foi possível ler o cache IBGE: {erro}")
+        _CACHE_CARREGADO = True
+
+
+def _cache_persistir():
+    with _CACHE_LOCK:
+        try:
+            CACHE_ARQUIVO.parent.mkdir(parents=True, exist_ok=True)
+            temporario = CACHE_ARQUIVO.with_suffix(CACHE_ARQUIVO.suffix + ".tmp")
+            temporario.write_text(
+                json.dumps(_CACHE_IBGE, ensure_ascii=False, separators=(",", ":")),
+                encoding="utf-8"
+            )
+            temporario.replace(CACHE_ARQUIVO)
+        except OSError as erro:
+            print(f"AVISO - não foi possível gravar o cache IBGE: {erro}")
 
 
 def _cache_obter(chave, cache_local=None):
+    _cache_carregar()
     agora = time.time()
-    item = _CACHE_IBGE.get(chave)
-    if item:
-        if agora - item["consultado_em"] < CACHE_TTL_SEGUNDOS:
-            return item["valor"]
-        _CACHE_IBGE.pop(chave, None)
-    if cache_local is not None and chave in cache_local:
-        valor = cache_local[chave]
-        if valor is not None:
-            _CACHE_IBGE[chave] = {"consultado_em": agora, "valor": valor}
-            return valor
+    with _CACHE_LOCK:
+        item = _CACHE_IBGE.get(chave)
+        if item:
+            idade = agora - float(item.get("consultado_em", 0))
+            if idade < CACHE_TTL_SEGUNDOS:
+                return item.get("valor")
+            _CACHE_IBGE.pop(chave, None)
+        if cache_local is not None and chave in cache_local:
+            valor = cache_local[chave]
+            if valor is not None:
+                _CACHE_IBGE[chave] = {"consultado_em": agora, "valor": valor}
+                _cache_persistir()
+                return valor
     return None
 
 
 def _cache_salvar(chave, valor, cache_local=None):
     if valor is None:
         return
-    _CACHE_IBGE[chave] = {"consultado_em": time.time(), "valor": valor}
-    if cache_local is not None:
-        cache_local[chave] = valor
-
+    _cache_carregar()
+    with _CACHE_LOCK:
+        _CACHE_IBGE[chave] = {"consultado_em": time.time(), "valor": valor}
+        if cache_local is not None:
+            cache_local[chave] = valor
+        _cache_persistir()
 
 
 def normalizar(valor):
