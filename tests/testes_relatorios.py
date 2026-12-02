@@ -212,7 +212,11 @@ def test_base_consolidada_carregada_pelo_app_tem_campos_essenciais():
         "classificacao": df["Classificacao"].value_counts().to_dict() if "Classificacao" in df else {},
         "ufs_distintas": sorted(df["Estado"].dropna().astype(str).str.strip().unique().tolist()),
         "duplicatas_exatas": int(df.duplicated().sum()),
-        "duplicatas_fonte_codigo": int(df.duplicated(subset=["Site_Origem", "Codigo_Imovel"]).sum()),
+        "duplicatas_fonte_codigo_nao_vazio": int(
+            df.loc[df["Codigo_Imovel"].astype(str).str.strip().ne("")]
+              .duplicated(subset=["Site_Origem", "Codigo_Imovel"]).sum()
+        ),
+        "codigos_imovel_vazios": int(df["Codigo_Imovel"].astype(str).str.strip().eq("").sum()),
         "data_captura_preenchida": int(df["Data_Captura"].astype(str).str.strip().ne("").sum()) if "Data_Captura" in df else None,
     })
     ufs_validas = {"AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"}
@@ -225,8 +229,15 @@ def test_base_consolidada_carregada_pelo_app_tem_campos_essenciais():
         df.duplicated(subset=["Site_Origem", "Codigo_Imovel"], keep=False),
         ["Site_Origem", "Codigo_Imovel", "Tipo_Imovel", "Estado", "Municipio", "Link"]
     ]
+    sem_localizacao = df.loc[
+        ~df["Estado"].astype(str).str.strip().isin(ufs_validas)
+        | df["Municipio"].astype(str).str.strip().eq(""),
+        ["Site_Origem", "Codigo_Imovel", "Estado", "Municipio", "Link"]
+    ]
+    duplicados_nao_vazios = duplicados.loc[duplicados["Codigo_Imovel"].astype(str).str.strip().ne("")]
     print("UFs não reconhecidas (amostra):", ufs_invalidas.head(20).to_dict(orient="records"))
-    print("Chaves fonte+código repetidas (amostra):", duplicados.head(30).to_dict(orient="records"))
+    print("Registros sem UF válida e/ou município (amostra):", sem_localizacao.head(40).to_dict(orient="records"))
+    print("Chaves fonte+código não vazias repetidas (amostra):", duplicados_nao_vazios.head(30).to_dict(orient="records"))
 
 
 def test_informacao_cache_informa_data_e_vencimento(monkeypatch, tmp_path):
