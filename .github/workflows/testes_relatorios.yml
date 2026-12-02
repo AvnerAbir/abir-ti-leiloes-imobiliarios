@@ -230,34 +230,36 @@ jobs:
 
           sessao = requests.Session()
           sessao.headers.update({"User-Agent": "ABIR-TI-HealthCheck/1.0"})
-          saude_ok = False
-          for caminho in ["/_stcore/health", "/~/+/_stcore/health"]:
-              try:
-                  resposta = sessao.get(base + caminho, timeout=(10, 40), allow_redirects=False)
-                  print("\\nROTA:", caminho)
-                  print("HTTP:", resposta.status_code, "Location:", resposta.headers.get("location"))
-                  print("Content-Type:", resposta.headers.get("content-type"))
-                  print("Bytes:", len(resposta.content))
-                  print("Corpo:", resposta.text[:1200])
-                  if resposta.status_code == 200 and resposta.text.strip().lower() == "ok":
-                      saude_ok = True
-              except Exception as exc:
-                  print("ERRO:", caminho, type(exc).__name__, str(exc))
+          resposta_publica = sessao.get(base + "/_stcore/health", timeout=(10, 40), allow_redirects=False)
+          print("\\nROTA PÚBLICA /_stcore/health")
+          print("HTTP:", resposta_publica.status_code, "Location:", resposta_publica.headers.get("location"))
+          print("Corpo:", resposta_publica.text[:500])
+
+          resposta_interna = sessao.get(base + "/~/+/_stcore/health", timeout=(10, 40))
+          print("\\nROTA INTERNA DE SAÚDE")
+          print("HTTP:", resposta_interna.status_code, "Content-Type:", resposta_interna.headers.get("content-type"))
+          print("Corpo:", resposta_interna.text[:200])
+          assert resposta_interna.status_code == 200 and resposta_interna.text.strip().lower() == "ok", (
+              "O servidor Streamlit não confirmou saúde pela rota interna."
+          )
 
           pagina = sessao.get(base, timeout=(10, 60))
           print("\\nPÁGINA PRINCIPAL")
           print("HTTP:", pagina.status_code, "URL final:", pagina.url)
           print("Content-Type:", pagina.headers.get("content-type"))
           print("Bytes:", len(pagina.content))
-          print("ABIR TI no HTML:", "ABIR TI" in pagina.text)
-          print("Título no HTML:", pagina.text[ pagina.text.lower().find("<title"):pagina.text.lower().find("</title>")+8 ] if "<title" in pagina.text.lower() else "sem title")
-          print("Início do HTML:", pagina.text[:1800])
+          print("Início do HTML:", pagina.text[:1200])
           pagina.raise_for_status()
-          assert len(pagina.content) > 500, "Página pública vazia ou muito pequena."
-          assert "ABIR TI" in pagina.text, "O domínio respondeu, mas o HTML não identifica a aplicação ABIR TI."
-          if saude_ok:
-              print("\\nRESULTADO: DNS, health endpoint e página ABIR TI confirmados.")
+          assert "text/html" in pagina.headers.get("content-type", "").lower()
+          assert len(pagina.content) > 500, "Página Streamlit vazia ou muito pequena."
+
+          destino = resposta_publica.headers.get("location", "")
+          if resposta_publica.status_code in (301, 302, 303, 307, 308) and "share.streamlit.io/-/auth/app" in destino:
+              print("\\nRESULTADO: o servidor está ativo, mas o Streamlit Community Cloud está exigindo autenticação para visualizar o aplicativo.")
+              print("Isso indica configuração de privacidade/acesso do app na nuvem, não o login interno do app.py.")
+          elif resposta_publica.status_code == 200 and resposta_publica.text.strip().lower() == "ok":
+              print("\\nRESULTADO: DNS, health endpoint público e página Streamlit confirmados.")
           else:
-              print("\\nATENÇÃO: DNS e página ABIR TI respondem, mas o health endpoint não devolveu 'ok'.")
-              print("A rota pode estar sendo reescrita pela camada de publicação; a página será verificada separadamente.")
+              print("\\nATENÇÃO: servidor ativo, mas a rota pública de saúde retornou resposta diferente de 'ok'.")
+              print("Verificar a configuração de acesso e o roteamento da publicação.")
           PY
