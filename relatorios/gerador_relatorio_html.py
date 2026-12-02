@@ -189,6 +189,7 @@ def gerar_relatorio_html(df):
     # Segurança pública: uma consulta por município, reutilizada em todas as fichas.
     criminalidade_por_municipio = {}
     registros_sinesp_por_municipio = {}
+    desastres_por_municipio = {}
     try:
         from relatorios.inteligencia_criminalidade import obter_indicador_criminalidade
     except Exception:
@@ -212,13 +213,77 @@ def gerar_relatorio_html(df):
             }
         if consultar_municipio:
             try:
-                seguranca, _desastres, _fontes = consultar_municipio(municipio, estado)
+                seguranca, desastres, _fontes = consultar_municipio(municipio, estado)
                 if seguranca is not None and not seguranca.empty:
                     registros_sinesp_por_municipio[(municipio, estado)] = (
                         seguranca.sort_values("periodo", ascending=False).head(4).to_dict(orient="records")
                     )
+                if desastres is not None and not desastres.empty:
+                    desastres_por_municipio[(municipio, estado)] = (
+                        desastres.sort_values("ano", ascending=False).head(8).to_dict(orient="records")
+                    )
+                else:
+                    desastres_por_municipio[(municipio, estado)] = []
             except Exception:
                 registros_sinesp_por_municipio[(municipio, estado)] = []
+                desastres_por_municipio[(municipio, estado)] = []
+
+    def cartao_desastres(municipio, estado):
+        registros = desastres_por_municipio.get((municipio, estado), [])
+        if not registros:
+            return (
+                "<article class='calamity-card'>"
+                "<b>🌧️ Histórico de calamidades e desastres</b>"
+                "<p class='muted'>Não há registros municipais disponíveis na base territorial integrada. "
+                "Isso não significa que o município não tenha histórico de ocorrências.</p>"
+                "<small>Fonte consultada: MIDR — Atlas Digital de Desastres.</small>"
+                "</article>"
+            )
+
+        def quantidade(valor):
+            if valor is None:
+                return "—"
+            try:
+                import pandas as pd
+                if pd.isna(valor):
+                    return "—"
+                return f"{float(valor):,.0f}".replace(",", ".")
+            except (TypeError, ValueError):
+                return "—"
+
+        linhas = []
+        fontes = []
+        for item in registros:
+            ano = _e(item.get("ano", "—"))
+            tipo = _e(item.get("tipo_desastre") or "Desastre não especificado")
+            impactos = (
+                "Mortos: " + quantidade(item.get("mortos"))
+                + " · Feridos: " + quantidade(item.get("feridos"))
+                + " · Desabrigados: " + quantidade(item.get("desabrigados"))
+                + " · Desalojados: " + quantidade(item.get("desalojados"))
+            )
+            danos = item.get("valor_danos")
+            danos_txt = _money(danos) if danos is not None and str(danos).strip() not in ("", "nan", "None") else "Não informado"
+            linhas.append(
+                "<tr><td>" + ano + "</td><td>" + tipo + "</td><td>" + _e(impactos)
+                + "</td><td>" + _e(danos_txt) + "</td></tr>"
+            )
+            url = item.get("url_fonte")
+            if url and str(url).startswith(("https://", "http://")):
+                fontes.append(str(url))
+        fonte_url = fontes[0] if fontes else "https://atlasdigital.mdr.gov.br/paginas/downloads.xhtml"
+        return (
+            "<article class='calamity-card'>"
+            "<div class='calamity-title'><b>🌧️ Histórico municipal de calamidades e desastres</b>"
+            "<span>" + _e(municipio + "/" + estado) + "</span></div>"
+            "<div class='table-scroll'><table class='calamity-table'><thead><tr>"
+            "<th>Ano</th><th>Tipo de ocorrência</th><th>Impactos registrados</th><th>Danos materiais</th>"
+            "</tr></thead><tbody>" + "".join(linhas) + "</tbody></table></div>"
+            "<p class='crime-source'>Fonte: MIDR — Atlas Digital de Desastres. "
+            "<a href='" + _e(fonte_url) + "'>Consultar base oficial</a>. "
+            "Registros agregados por município; não indicam que o imóvel específico tenha sido atingido.</p>"
+            "</article>"
+        )
 
     def cartao_criminalidade(dado, municipio, estado):
         registros = registros_sinesp_por_municipio.get((municipio, estado), [])
@@ -291,11 +356,16 @@ def gerar_relatorio_html(df):
         map_url = "https://www.google.com/maps/search/?api=1&query=" + quote_plus(endereco)
         link = _txt(row.get("Link"))
         link_html = (
-            '<a class="action" href="' + _e(link) + '" target="_blank" rel="noopener">🔗 Abrir anúncio original</a>'
+            '<a class="action" href="' + _e(link) + '">🔗 Abrir anúncio original</a>'
             if link.startswith(("https://", "http://")) else
             '<span class="muted">Link do anúncio não informado na base</span>'
         )
-        map_html = '<a href="' + _e(map_url) + '" target="_blank" rel="noopener">📍 Consultar localização no mapa</a>'
+        link_visivel = (
+            '<p class="url-visible"><b>Endereço direto:</b><br><a href="' + _e(link)
+            + '">' + _e(link) + '</a></p>'
+            if link.startswith(("https://", "http://")) else ""
+        )
+        map_html = '<a href="' + _e(map_url) + '">📍 Consultar localização no mapa</a>'
         campos = [
             ("🏠 Tipo de imóvel", row.get("Tipo_Imovel")),
             ("📍 Município / UF", municipio + "/" + estado),
@@ -337,7 +407,13 @@ def gerar_relatorio_html(df):
                 qr_html = '<p class="muted">QR Code indisponível; utilize o link do anúncio.</p>'
 
         cartao_economico = economicos_por_municipio.get((municipio, estado), "")
+        cartao_desastre = cartao_desastres(municipio, estado)
         cartao_crime = cartao_criminalidade(criminalidade_por_municipio.get((municipio, estado), {}), municipio, estado)
+        cartao_geografico = (
+            "<article class='geo-card'><b>📍 Localização do imóvel</b>"
+            "<p>" + _e(endereco) + "</p><p>" + map_html + "</p>"
+            "<small>O mapa utiliza o endereço cadastrado; a precisão depende da qualidade da localização informada no anúncio.</small></article>"
+        )
         titulo_imovel = (
             "Imóvel " + f"{index:03d}" + " — código " + _e(row.get("Codigo_Imovel"))
         )
@@ -347,14 +423,15 @@ def gerar_relatorio_html(df):
             '<h3>' + titulo_imovel + '</h3>'
             '<p>' + _e(row.get("Tipo_Imovel")) + ' · ' + _e(municipio) + '/' + _e(estado) + '</p></div>'
             '<div class="property-body">'
-            '<h4>🏛️ Inteligência econômica municipal</h4>' + cartao_economico
-            + '<h4>🛡️ Segurança pública e violência letal</h4>' + cartao_crime
-            + '<h4>🏠 Dados do imóvel</h4>'
+            '<h4>🏠 Dados e condições do imóvel</h4>'
             '<table class="details"><tbody>' + linhas_dados + '</tbody></table>'
-            '<h4>🌎 Realidade geográfica do entorno</h4>'
-            '<p class="muted">Esta versão HTML oferece consulta cartográfica pelo endereço. A pesquisa automática de equipamentos e distâncias no entorno é realizada no relatório Word, quando solicitada e quando há localização cartográfica suficiente.</p>'
             '<div class="links">' + link_html + '<span> · </span>' + map_html + '</div>'
+            + link_visivel
             + qr_html
+            + '<h4>📍 Contexto geográfico</h4>' + cartao_geografico
+            + '<h4>💹 Contexto econômico municipal</h4>' + cartao_economico
+            + '<h4>🌧️ Histórico de calamidades e desastres</h4>' + cartao_desastre
+            + '<h4>🛡️ Segurança pública</h4>' + cartao_crime
             + '</div></article>'
         )
 
@@ -375,6 +452,13 @@ nav h2,.section h2{color:var(--navy);margin:0 0 14px}nav a{display:inline-block;
 .kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:18px}.kpi small{display:block;color:var(--muted)}.kpi strong{display:block;color:var(--navy);font-size:25px;margin-top:5px}
 .econ-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}
 .crime-card{background:#fbfcfd;border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:10px;padding:14px 16px;margin:10px 0 18px}
+.calamity-card,.geo-card{background:#fbfcfd;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0 18px}
+.calamity-title{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--navy)}
+.calamity-title span,.calamity-card small,.geo-card small{color:var(--muted);font-size:12px}
+.table-scroll{width:100%;overflow-x:auto}.calamity-table{min-width:640px;font-size:13px}
+.calamity-table th,.calamity-table td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.url-visible{font-size:12px;overflow-wrap:anywhere;margin:10px 0 18px}.url-visible a{color:var(--teal);text-decoration:underline}
+.geo-card p{margin:7px 0}
 .crime-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.crime-head>div{flex:1}.crime-head small{display:block;color:var(--muted);font-size:12px}
 .crime-icon{font-size:25px}.crime-badge{padding:5px 11px;border-radius:20px;font-size:12px;font-weight:bold;background:#e8eef1;color:var(--navy)}
 .crime-badge.baixo{background:#e5f2e9;color:#21643a}.crime-badge.medio{background:#fff2d8;color:#855900}.crime-badge.alto{background:#fbe5e5;color:#982f2f}
