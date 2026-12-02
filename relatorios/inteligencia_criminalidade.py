@@ -60,7 +60,7 @@ def _percorrer(obj):
             yield from _percorrer(item)
     elif isinstance(obj, dict):
         yield obj
-        for chave in ("data", "dados", "values", "valores", "results", "result", "series", "observations"):
+        for chave in ("data", "dados", "values", "valores", "results", "result", "series", "observations", "items", "value", "resultados"):
             if chave in obj:
                 yield from _percorrer(obj[chave])
 
@@ -97,7 +97,8 @@ def _extrair_observacoes(payload, mapa_ibge):
     chaves_ano = ("ano", "year", "periodo", "period")
     chaves_valor = ("valor", "value", "valor_serie", "dados", "taxa")
     for item in _percorrer(payload):
-        ident = next((str(item.get(k)) for k in chaves_id if item.get(k) is not None), None)
+        item = {str(k).casefold(): v for k, v in item.items()}
+        ident = next((str(item.get(k)) for k in chaves_id + ("territorio_id", "tercodigo") if item.get(k) is not None), None)
         ano_raw = next((item.get(k) for k in chaves_ano if item.get(k) is not None), None)
         valor_raw = next((item.get(k) for k in chaves_valor if item.get(k) is not None and not isinstance(item.get(k), (dict, list))), None)
         if not ident or ano_raw is None or valor_raw is None or str(valor_raw).strip() == "":
