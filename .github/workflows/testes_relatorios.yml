@@ -30,6 +30,47 @@ jobs:
           pip install pandas requests python-docx "qrcode[pil]" pytest streamlit openpyxl
       - name: Executar testes automatizados
         run: PYTHONPATH=. pytest -q -s tests/testes_relatorios.py
+      - name: Testar interface Streamlit e cliques dos relatórios com geradores isolados
+        run: |
+          python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+          from relatorios import gerador_relatorio_abir as word
+          from relatorios import gerador_relatorio_html as html
+
+          # Isola a interface dos serviços externos: o teste valida os cliques,
+          # os estados e a entrega dos arquivos, não repete consultas reais.
+          word.gerar_relatorio = lambda dados, **kwargs: b"ABIR-TI-DOCX-SINTETICO"
+          html.gerar_relatorio_html = lambda dados: "<!doctype html><html><body>ABIR TI TESTE</body></html>"
+
+          app = AppTest.from_file("app.py", default_timeout=60).run()
+          assert not app.exception, [str(e.value) for e in app.exception]
+          assert any("ABIR TI" in str(item.value) for item in app.markdown), "Cabeçalho ABIR TI não foi renderizado."
+
+          caixas = [item for item in app.checkbox if item.label == "Selecionar este imóvel para o relatório"]
+          assert caixas, "A lista de imóveis não exibiu caixas de seleção."
+          caixas[0].check().run()
+          assert not app.exception, [str(e.value) for e in app.exception]
+
+          botao_word = next((item for item in app.button if item.key == "gerar_relatorio_abir_v2"), None)
+          assert botao_word is not None, "Botão de gerar relatório Word não foi renderizado."
+          botao_word.click().run()
+          assert not app.exception, [str(e.value) for e in app.exception]
+          assert any("Relatório gerado com sucesso" in str(item.value) for item in app.success), "Clique do Word não gerou confirmação."
+          assert any(item.key == "download_relatorio_abir_v2" for item in app.button), "Download do Word não apareceu."
+
+          botao_html = next((item for item in app.button if item.key == "gerar_relatorio_html_abir_v1"), None)
+          if botao_html is None:
+              expansor = next((item for item in app.expander if "HTML" in item.label), None)
+              if expansor is not None:
+                  expansor.expand().run()
+              botao_html = next((item for item in app.button if item.key == "gerar_relatorio_html_abir_v1"), None)
+          assert botao_html is not None, "Botão de gerar relatório HTML não foi renderizado."
+          botao_html.click().run()
+          assert not app.exception, [str(e.value) for e in app.exception]
+          assert any("Relatório HTML gerado" in str(item.value) for item in app.success), "Clique do HTML não gerou confirmação."
+          assert any(item.key == "download_relatorio_html_abir_v2" for item in app.button), "Download do HTML não apareceu."
+          print("APPTEST: interface carregou, seleção de imóvel funcionou e os botões Word/HTML geraram os downloads sintéticos.")
+          PY
       - name: Compilar todos os módulos
         run: python -m compileall -q app.py relatorios tests
 
