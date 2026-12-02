@@ -191,6 +191,8 @@ def test_cache_ibge_does_not_store_empty_results():
 def test_base_consolidada_carregada_pelo_app_tem_campos_essenciais():
     from pathlib import Path
     base = Path("coleta/base_consolidada_com_caixa.csv")
+    app_source = Path("app.py").read_text(encoding="utf-8-sig")
+    assert 'ARQUIVO_BASE = PASTA / "coleta" / "base_consolidada_com_caixa.csv"' in app_source
     assert base.exists(), "O arquivo apontado pelo app.py não existe no repositório."
     df = pd.read_csv(base, encoding="utf-8-sig", dtype=str).fillna("")
     obrigatorias = {"Site_Origem", "Estado", "Municipio", "Link", "Codigo_Imovel"}
