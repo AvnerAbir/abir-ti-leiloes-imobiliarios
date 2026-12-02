@@ -158,7 +158,6 @@ def test_word_docx_generation_without_geocoding(monkeypatch):
     # O teste de geração é sintético: não deve depender de rede nem da base territorial.
     monkeypatch.setattr(word, "adicionar_indicadores_economicos", lambda doc, row, cache: None)
     monkeypatch.setattr(word, "adicionar_indicadores_territoriais", lambda doc, row: None)
-    monkeypatch.setattr(word, "adicionar_indicadores_economicos", lambda doc, row, cache: None)
     monkeypatch.setattr(territorial, "consultar_municipio", lambda municipio, uf: (pd.DataFrame(), pd.DataFrame(), pd.DataFrame()))
     monkeypatch.setattr(criminalidade, "obter_indicador_criminalidade", lambda municipio, uf: {
         "status": "ok", "classificacao": "Médio", "taxa_por_100_mil": 12.5,
