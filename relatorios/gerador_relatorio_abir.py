@@ -736,8 +736,8 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         "ocupação e condições locais antes de qualquer lance."
     )
     doc.add_paragraph(
-        "Fontes: IBGE/SIDRA e API de Localidades; bases territoriais integradas quando disponíveis; "
-        "OpenStreetMap (Nominatim/Overpass), sob consulta e cache."
+        "Fontes: IBGE/SIDRA e API de Localidades; Ipea/Atlas da Violência (séries municipais de homicídios registrados, SIM/MS); "
+        "MJSP/SINESP VDE quando houver base municipal integrada; OpenStreetMap (Nominatim/Overpass), sob consulta e cache."
     )
     for section in doc.sections:
         footer = section.footer.paragraphs[0]
