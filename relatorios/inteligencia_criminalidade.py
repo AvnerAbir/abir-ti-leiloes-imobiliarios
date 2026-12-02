@@ -91,34 +91,43 @@ def _mapa_municipios_ibge():
 
 
 def _extrair_observacoes(payload, mapa_ibge):
-    """Converte os formatos mais comuns da API em {id_ibge: {ano, taxa, ...}}."""
+    """Converte JSON plano ou aninhado em {id_ibge: {ano, valor}}."""
     saida = {}
-    chaves_id = ("regiao_id", "municipio_id", "id_municipio", "codigo_ibge", "ibge_id", "localidade_id", "id_localidade", "territorio_id", "id")
+    chaves_id = ("regiao_id", "municipio_id", "id_municipio", "codigo_ibge", "ibge_id",
+                 "localidade_id", "id_localidade", "territorio_id", "tercodigo", "id")
     chaves_ano = ("ano", "year", "periodo", "period")
-    chaves_valor = ("valor", "value", "valor_serie", "dados", "taxa")
-    for item in _percorrer(payload):
-        item = {str(k).casefold(): v for k, v in item.items()}
-        ident = next((str(item.get(k)) for k in chaves_id + ("territorio_id", "tercodigo") if item.get(k) is not None), None)
-        ano_raw = next((item.get(k) for k in chaves_ano if item.get(k) is not None), None)
-        valor_raw = next((item.get(k) for k in chaves_valor if item.get(k) is not None and not isinstance(item.get(k), (dict, list))), None)
-        if not ident or ano_raw is None or valor_raw is None or str(valor_raw).strip() == "":
-            continue
-        # Algumas APIs publicam código municipal como inteiro sem zeros.
-        ident = str(int(ident)) if ident.isdigit() else ident
-        if ident not in mapa_ibge:
-            continue
-        try:
-            ano = int(str(ano_raw)[:4])
-        except (TypeError, ValueError):
-            continue
-        valor = _numero(valor_raw)
-        if valor is None:
-            continue
-        atual = saida.get(ident)
-        if atual is None or ano > atual["ano"]:
-            saida[ident] = {"ano": ano, "valor": valor}
-    return saida
+    chaves_valor = ("valor", "value", "valor_serie", "taxa")
 
+    def visitar(obj, id_herdado=None):
+        if isinstance(obj, list):
+            for elemento in obj:
+                visitar(elemento, id_herdado)
+            return
+        if not isinstance(obj, dict):
+            return
+        item = {str(k).casefold(): v for k, v in obj.items()}
+        ident = next((str(item.get(k)) for k in chaves_id if item.get(k) is not None), id_herdado)
+        ano_raw = next((item.get(k) for k in chaves_ano if item.get(k) is not None), None)
+        valor_raw = next((item.get(k) for k in chaves_valor
+                          if item.get(k) is not None and not isinstance(item.get(k), (dict, list))), None)
+        if ident and ano_raw is not None and valor_raw is not None and str(valor_raw).strip() != "":
+            ident = str(int(ident)) if str(ident).isdigit() else str(ident)
+            if ident in mapa_ibge:
+                try:
+                    ano = int(str(ano_raw)[:4])
+                except (TypeError, ValueError):
+                    ano = None
+                valor = _numero(valor_raw)
+                if ano is not None and valor is not None:
+                    atual = saida.get(ident)
+                    if atual is None or ano > atual["ano"]:
+                        saida[ident] = {"ano": ano, "valor": valor}
+        for valor in obj.values():
+            if isinstance(valor, (dict, list)):
+                visitar(valor, ident)
+
+    visitar(payload)
+    return saida
 
 def _obter_bases():
     cache = _carregar_cache()
