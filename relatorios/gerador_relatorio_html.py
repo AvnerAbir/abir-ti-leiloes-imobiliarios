@@ -8,6 +8,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from html import escape
+from io import BytesIO
+import base64
+
+import qrcode
 from urllib.parse import quote_plus
 import re
 
@@ -95,6 +99,7 @@ def gerar_relatorio_html(df):
     # Indicadores econômicos: consulta uma vez por município, mesmo que haja
     # vários imóveis da mesma cidade no relatório.
     economicos = []
+    economicos_por_municipio = {}
     municipios_unicos = sorted({
         (_txt(row.get("Municipio")), _txt(row.get("Estado")))
         for row in records
@@ -173,63 +178,88 @@ def gerar_relatorio_html(df):
         )
         if erro_consulta:
             notas += "<p class='muted'>Uma ou mais consultas ao IBGE não responderam. Os valores indisponíveis não foram estimados.</p>"
-        economicos.append(
+        cartao_economico = (
             "<article class='econ-card'><h3>🏛️ " + _e(municipio) + "/" + _e(uf or estado) + "</h3>"
             "<table class='econ-table'><thead><tr><th colspan='2'>Indicador</th><th>Resultado</th><th>Ano</th></tr></thead>"
             "<tbody>" + "".join(linhas) + "</tbody></table>" + notas + "</article>"
         )
+        economicos.append(cartao_economico)
+        economicos_por_municipio[(municipio, estado)] = cartao_economico
 
     fichas = []
     for index, row in enumerate(records, 1):
+        municipio = _txt(row.get("Municipio"))
+        estado = _txt(row.get("Estado"))
         endereco = ", ".join(
             value for value in [
-                _txt(row.get("Endereco")),
-                _txt(row.get("Bairro")),
-                _txt(row.get("Municipio")),
-                _txt(row.get("Estado")),
-                "Brasil",
+                _txt(row.get("Endereco")), _txt(row.get("Bairro")),
+                municipio, estado, "Brasil",
             ] if value != "Não informado"
         )
         map_url = "https://www.google.com/maps/search/?api=1&query=" + quote_plus(endereco)
         link = _txt(row.get("Link"))
         link_html = (
-            '<a class="action" href="' + _e(link) + '" target="_blank" rel="noopener">Abrir anúncio original</a>'
+            '<a class="action" href="' + _e(link) + '" target="_blank" rel="noopener">🔗 Abrir anúncio original</a>'
             if link.startswith(("https://", "http://")) else
             '<span class="muted">Link do anúncio não informado na base</span>'
         )
-        map_html = '<a href="' + _e(map_url) + '" target="_blank" rel="noopener">Consultar localização no mapa</a>'
-        fields = [
-            ("Portal / modalidade", _txt(row.get("Site_Origem")) + " / " + _txt(row.get("Modalidade"))),
-            ("Tipo de imóvel", row.get("Tipo_Imovel")),
-            ("UF / Município", _txt(row.get("Estado")) + " / " + _txt(row.get("Municipio"))),
-            ("Bairro", row.get("Bairro")),
-            ("Endereço", row.get("Endereco")),
-            ("Área do terreno", row.get("Area_Terreno")),
-            ("Área construída", row.get("Area_Construida")),
-            ("Avaliação", _money(row.get("Valor_Avaliacao"))),
-            ("1ª praça", _money(row.get("Valor_Primeira_Praca"))),
-            ("Data da 1ª praça", row.get("Data_Primeira_Praca")),
-            ("2ª praça", _money(row.get("Valor_Segunda_Praca"))),
-            ("Data da 2ª praça", row.get("Data_Segunda_Praca")),
-            ("Lance inicial", _money(row.get("Lance_Inicial"))),
-            ("Data do lance", row.get("Data_Lance_Inicial")),
-            ("Ocupação informada", row.get("Ocupacao")),
-            ("Matrícula", row.get("Matricula")),
-            ("Processo", row.get("Processo")),
-            ("Código do imóvel", row.get("Codigo_Imovel")),
-            ("Classificação do cadastro", row.get("Classificacao")),
+        map_html = '<a href="' + _e(map_url) + '" target="_blank" rel="noopener">📍 Consultar localização no mapa</a>'
+        campos = [
+            ("🏠 Tipo de imóvel", row.get("Tipo_Imovel")),
+            ("📍 Município / UF", municipio + "/" + estado),
+            ("🧭 Bairro", row.get("Bairro")),
+            ("🏡 Endereço", row.get("Endereco")),
+            ("🏢 Portal / modalidade", _txt(row.get("Site_Origem")) + " / " + _txt(row.get("Modalidade"))),
+            ("📐 Área do terreno", row.get("Area_Terreno")),
+            ("📏 Área construída", row.get("Area_Construida")),
+            ("💰 Avaliação", _money(row.get("Valor_Avaliacao"))),
+            ("🔨 1ª praça", _money(row.get("Valor_Primeira_Praca"))),
+            ("📅 Data da 1ª praça", row.get("Data_Primeira_Praca")),
+            ("🔨 2ª praça", _money(row.get("Valor_Segunda_Praca"))),
+            ("📅 Data da 2ª praça", row.get("Data_Segunda_Praca")),
+            ("💵 Lance inicial", _money(row.get("Lance_Inicial"))),
+            ("📅 Data do lance", row.get("Data_Lance_Inicial")),
+            ("🔑 Ocupação informada", row.get("Ocupacao")),
+            ("📄 Matrícula", row.get("Matricula")),
+            ("⚖️ Processo", row.get("Processo")),
+            ("🆔 Código do imóvel", row.get("Codigo_Imovel")),
+            ("📋 Classificação cadastral", row.get("Classificacao")),
         ]
-        table_rows = "".join(
+        linhas_dados = "".join(
             '<tr><th>' + _e(label) + '</th><td>' + _e(value) + '</td></tr>'
-            for label, value in fields
+            for label, value in campos
+        )
+        qr_html = ""
+        if link.startswith(("https://", "http://")):
+            try:
+                qr = qrcode.make(link)
+                buffer = BytesIO()
+                qr.save(buffer, format="PNG")
+                qr_b64 = base64.b64encode(buffer.getvalue()).decode("ascii")
+                qr_html = (
+                    '<div class="qr-panel"><div><b>QR Code do anúncio</b>'
+                    '<p class="muted">Aponte a câmera do celular para abrir o anúncio original.</p></div>'
+                    '<img alt="QR Code para o anúncio" src="data:image/png;base64,' + qr_b64 + '"></div>'
+                )
+            except Exception:
+                qr_html = '<p class="muted">QR Code indisponível; utilize o link do anúncio.</p>'
+
+        cartao_economico = economicos_por_municipio.get((municipio, estado), "")
+        titulo_imovel = (
+            "Imóvel " + f"{index:03d}" + " — código " + _e(row.get("Codigo_Imovel"))
         )
         fichas.append(
             '<article class="property" id="imovel-' + str(index) + '">'
-            '<div class="property-head"><span class="eyebrow">DOSSIÊ ' + f'{index:03d}' + '</span>'
-            '<h3>' + _e(row.get("Tipo_Imovel")) + ' — ' + _e(row.get("Municipio")) + '/' + _e(row.get("Estado")) + '</h3></div>'
-            '<table class="details">' + table_rows + '</table>'
+            '<div class="property-head"><span class="eyebrow">FICHA INDIVIDUALIZADA</span>'
+            '<h3>' + titulo_imovel + '</h3>'
+            '<p>' + _e(row.get("Tipo_Imovel")) + ' · ' + _e(municipio) + '/' + _e(estado) + '</p></div>'
+            '<div class="property-body">'
+            '<h4>🏛️ Inteligência econômica municipal</h4>' + cartao_economico
+            + '<h4>🏠 Dados do imóvel</h4>'
+            '<table class="details"><tbody>' + linhas_dados + '</tbody></table>'
             '<div class="links">' + link_html + '<span> · </span>' + map_html + '</div>'
-            '</article>'
+            + qr_html
+            + '</div></article>'
         )
 
     return """<!doctype html>
@@ -250,10 +280,10 @@ nav h2,.section h2{color:var(--navy);margin:0 0 14px}nav a{display:inline-block;
 .econ-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}.econ-card h3{color:var(--navy);margin:0 0 12px}.econ-table th,.econ-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}.econ-table thead th{background:#edf4f4;color:var(--navy)}.econ-table tbody th{font-weight:600;color:#526578;background:#f8fafb}.econ-icon{width:42px;font-size:20px}.econ-source{font-size:12px;color:var(--muted);margin:7px 0 0}
 .bar-row{display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center;margin:10px 0}.bar-track{height:11px;background:#e8eef1;border-radius:20px;overflow:hidden}.bar-track i{display:block;height:100%;background:var(--teal);border-radius:20px}
 table{width:100%;border-collapse:collapse}.details th,.details td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.details th{width:31%;color:#526578;background:#f7f9fa;font-weight:600}
-.property{padding:0;overflow:hidden}.property-head{background:#edf4f4;padding:18px 22px}.property-head h3{margin:4px 0;color:var(--navy)}.eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--teal);font-weight:bold}.details{padding:8px 20px}.links{padding:15px 22px 20px}.action{display:inline-block;background:var(--teal);color:white!important;padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:bold}.links a{color:var(--teal);font-weight:bold}.muted{color:var(--muted)}.note{background:#fff8e8;border-left:4px solid #d7a43b;padding:14px 16px;border-radius:5px}
+.property{padding:0;overflow:hidden}.property-head{background:#edf4f4;padding:18px 22px}.property-head h3{margin:4px 0;color:var(--navy)}.property-head p{margin:4px 0;color:var(--muted)}.property-body{padding:18px 22px}.property-body h4{color:var(--navy);margin:22px 0 10px}.property-body .econ-card{margin:10px 0 18px}.qr-panel{display:flex;align-items:center;gap:20px;padding:15px 0;border-top:1px solid var(--line);margin-top:12px}.qr-panel img{width:130px;height:130px;object-fit:contain}.qr-panel p{margin:5px 0}.eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--teal);font-weight:bold}.details{padding:8px 20px}.links{padding:15px 22px 20px}.action{display:inline-block;background:var(--teal);color:white!important;padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:bold}.links a{color:var(--teal);font-weight:bold}.muted{color:var(--muted)}.note{background:#fff8e8;border-left:4px solid #d7a43b;padding:14px 16px;border-radius:5px}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:35px}
 @media(max-width:650px){.wrap{padding:12px}.cover{padding:32px 24px}.cover h1{font-size:27px}.bar-row{grid-template-columns:95px 1fr 25px}.details th{width:38%}}
-@media print{body{background:white}.wrap{max-width:none;padding:0}.cover{border-radius:0;break-after:page}nav{break-after:page}.property{break-inside:avoid}.action{background:white;color:var(--teal)!important;border:1px solid var(--teal)}a{color:inherit}}
+@media print{body{background:white}.wrap{max-width:none;padding:0}.cover{border-radius:0;break-after:page}nav{break-after:page}.property{break-inside:avoid}.econ-card{break-inside:avoid}.action{background:white;color:var(--teal)!important;border:1px solid var(--teal)}a{color:inherit}}
 </style>
 </head>
 <body><main class="wrap">
@@ -279,6 +309,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:35px}
 <section class="section" id="economia"><h2>3. Inteligência econômica municipal</h2>""" + ("".join(economicos) if economicos else '<p class="muted">Indicadores econômicos municipais não disponíveis para os municípios selecionados.</p>') + """</section>
 <section class="section" id="distribuicao"><h2>4. Distribuição territorial</h2><div class="panel"><h3>Imóveis por UF</h3>""" + bar_rows(ufs) + """</div></section>
 <section class="section" id="fontes"><h2>5. Distribuição por portal de origem</h2><div class="panel">""" + bar_rows(fontes) + """</div></section>
-<section class="section" id="dossies"><h2>6. Dossiês individuais</h2>""" + ("".join(fichas) if fichas else '<p class="muted">Nenhum imóvel selecionado.</p>') + """</section>
+<section class="section" id="dossies"><h2>6. Fichas individualizadas</h2>""" + ("".join(fichas) if fichas else '<p class="muted">Nenhum imóvel selecionado.</p>') + """</section>
 <footer>ABIR TI · Relatório gerado automaticamente a partir dos registros selecionados.<br>Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Confirme edital, matrícula, débitos, ocupação e condições do imóvel diretamente nas fontes oficiais.</footer>
 </main></body></html>"""
