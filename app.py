@@ -1121,8 +1121,9 @@ else:
     st.divider()
     with st.expander("🌐 Relatório HTML — modelo analítico ABIR TI", expanded=False):
         st.caption(
-            "Geração a partir dos imóveis selecionados. Consulta indicadores econômicos municipais no IBGE, "
-            "mas não executa geocodificação nem pesquisa de serviços no entorno. Inclui links para anúncio e mapa."
+            "Geração a partir dos imóveis selecionados. Consulta indicadores econômicos municipais no IBGE e "
+            "violência letal municipal no Ipea/Atlas; acrescenta registros SINESP quando a base local estiver disponível. "
+            "Não executa geocodificação nem pesquisa de serviços no entorno. Inclui links para anúncio e mapa."
         )
         st.warning(
             "O link público permite que qualquer pessoa que o receba visualize o relatório. "
