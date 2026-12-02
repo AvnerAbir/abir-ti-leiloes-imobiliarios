@@ -143,7 +143,9 @@ def geocodificar(endereco_completo: str, cache: dict, consultas: list[str] | Non
                     return resultado
 
         global _ULTIMA_CONSULTA_NOMINATIM
-        for consulta in consultas[:1]:
+        # Tenta cada nível progressivamente. A lista já vem ordenada do
+        # endereço completo até município; uma falha não encerra a busca.
+        for consulta in consultas:
             espera = 1.1 - (time.time() - _ULTIMA_CONSULTA_NOMINATIM)
             if espera > 0:
                 time.sleep(espera)
@@ -152,7 +154,7 @@ def geocodificar(endereco_completo: str, cache: dict, consultas: list[str] | Non
                 params={"q": consulta, "format": "jsonv2",
                         "addressdetails": 1, "countrycodes": "br", "limit": 3},
                 headers={"Accept": "application/json", "User-Agent": USER_AGENT},
-                timeout=(2, 4)
+                timeout=(4, 12)
             )
             _ULTIMA_CONSULTA_NOMINATIM = time.time()
             resposta.raise_for_status()
@@ -179,6 +181,7 @@ def geocodificar(endereco_completo: str, cache: dict, consultas: list[str] | Non
                 }
                 if melhor is None or precisao_ordem[precisao] > precisao_ordem[melhor["precisao"]]:
                     melhor = candidato
+            # Endereço ou rua são suficientes; não desperdiça chamadas.
             if melhor and melhor["precisao"] in {"endereco", "rua"}:
                 break
 
@@ -251,11 +254,11 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = RAIO_AN
             consulta = "[out:json][timeout:60];(" + "".join(partes) + ");out center tags " + str(LIMITE_POIS_OSM) + ";"
             resposta = None
             ultimo_erro = None
-            for endpoint in OVERPASS_ENDPOINTS[:1]:
+            for endpoint in OVERPASS_ENDPOINTS:
                 try:
                     tentativa = requests.post(
                         endpoint, data={"data": consulta},
-                        headers={"User-Agent": USER_AGENT}, timeout=(2, 4)
+                        headers={"User-Agent": USER_AGENT}, timeout=(5, 35)
                     )
                     tentativa.raise_for_status()
                     resposta = tentativa
