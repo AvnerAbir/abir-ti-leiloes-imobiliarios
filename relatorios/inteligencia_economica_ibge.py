@@ -112,8 +112,8 @@ def buscar_pib_per_capita(codigo, cache):
 
     # A API de Pesquisas identifica municípios pelos seis primeiros dígitos
     # do código de sete dígitos da API Localidades (ex.: 2910800 -> 291080).
-    codigo_api = str(codigo).strip().zfill(7)[:6]
-    url = f"{URL_INDICADORES}/47001/resultados/{codigo_api}"
+    codigo_api = str(codigo).strip().zfill(7)
+    url = f"{URL_INDICADORES}/-/periodos/all/indicadores/47001/resultados/{codigo_api}"
     resposta = requests.get(
         url, headers=HEADERS, timeout=(5, 20)
     )
