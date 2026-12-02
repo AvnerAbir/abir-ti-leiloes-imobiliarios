@@ -90,24 +90,36 @@ def _mapa_municipios_ibge():
     return mapa
 
 
-def _resolver_codigo_municipal(ident, mapa_ibge):
-    """Resolve o código municipal de 6 dígitos usado pelo Ipea para o IBGE de 7 dígitos."""
+def _indice_codigos_municipais_legados(mapa_ibge):
+    """Cria uma vez o índice O(1) dos códigos de seis dígitos usados pelo Ipea."""
+    indice = {}
+    for codigo in mapa_ibge:
+        codigo = str(codigo)
+        if codigo.isdigit() and len(codigo) == 7:
+            legado = codigo[:6]
+            if legado in indice:
+                indice[legado] = None  # Não resolve prefixos ambíguos.
+            else:
+                indice[legado] = codigo
+    return indice
+
+
+def _resolver_codigo_municipal(ident, mapa_ibge, indice_legado=None):
+    """Resolve o código municipal do Ipea para o código IBGE sem varrer o mapa a cada linha."""
     ident = str(ident)
     if ident in mapa_ibge:
         return ident
     if ident.isdigit() and len(ident) == 6:
-        candidatos = [
-            codigo for codigo in mapa_ibge
-            if str(codigo).isdigit() and str(codigo).startswith(ident)
-        ]
-        if len(candidatos) == 1:
-            return candidatos[0]
+        if indice_legado is None:
+            indice_legado = _indice_codigos_municipais_legados(mapa_ibge)
+        return indice_legado.get(ident)
     return None
 
 
 def _extrair_observacoes(payload, mapa_ibge):
     """Converte JSON plano ou aninhado em {id_ibge: {ano, valor}}."""
     saida = {}
+    indice_legado = _indice_codigos_municipais_legados(mapa_ibge)
     chaves_id = ("regiao_id", "municipio_id", "id_municipio", "codigo_ibge", "ibge_id",
                  "localidade_id", "id_localidade", "territorio_id", "tercodigo", "id")
     chaves_ano = ("ano", "year", "periodo", "period")
@@ -127,7 +139,7 @@ def _extrair_observacoes(payload, mapa_ibge):
                           if item.get(k) is not None and not isinstance(item.get(k), (dict, list))), None)
         if ident and ano_raw is not None and valor_raw is not None and str(valor_raw).strip() != "":
             ident = str(int(ident)) if str(ident).isdigit() else str(ident)
-            codigo_resolvido = _resolver_codigo_municipal(ident, mapa_ibge)
+            codigo_resolvido = _resolver_codigo_municipal(ident, mapa_ibge, indice_legado)
             if codigo_resolvido:
                 ident = codigo_resolvido
                 try:
