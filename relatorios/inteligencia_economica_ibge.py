@@ -239,7 +239,10 @@ def buscar_pib_per_capita(codigo, cache):
                 localidade = serie.get("localidade", "")
                 if isinstance(localidade, dict):
                     localidade = localidade.get("id") or localidade.get("codigo") or ""
-                if str(localidade) != codigo_api:
+                # A API recebe o código municipal de 7 dígitos na URL,
+                # mas devolve a localidade com 6 dígitos (sem o dígito verificador).
+                codigos_compativeis = {codigo_api, codigo_api[:-1], str(codigo).strip().zfill(6)}
+                if str(localidade).strip() not in codigos_compativeis:
                     continue
                 valores = serie.get("res", {})
                 if not isinstance(valores, dict):
