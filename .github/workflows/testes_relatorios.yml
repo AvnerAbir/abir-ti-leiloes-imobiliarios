@@ -28,7 +28,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install pandas requests python-docx "qrcode[pil]" pytest streamlit openpyxl
       - name: Executar testes sintéticos
-        run: PYTHONPATH=. pytest -q tests/testes_relatorios.py
+        run: PYTHONPATH=. pytest -q -s tests/testes_relatorios.py
       - name: Verificar APIs oficiais do IBGE em tempo real
         run: |
           python - <<'PY'
