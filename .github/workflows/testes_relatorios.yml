@@ -29,6 +29,20 @@ jobs:
           pip install pandas requests python-docx "qrcode[pil]" pytest streamlit openpyxl
       - name: Executar testes sintéticos
         run: PYTHONPATH=. pytest -q -s tests/testes_relatorios.py
+      - name: Verificar série municipal do Atlas da Violência/Ipea
+        run: |
+          python - <<'PY'
+          from relatorios import inteligencia_criminalidade as crime
+          base = crime._obter_bases()
+          assert not base.get("erro"), base.get("erro")
+          assert len(base.get("taxas", {})) > 1000, "A série municipal retornou poucos registros."
+          for municipio, uf in [("Brasília", "DF"), ("Feira de Santana", "BA")]:
+              dado = crime.obter_indicador_criminalidade(municipio, uf)
+              assert dado.get("status") == "ok", f"{municipio}/{uf}: {dado}"
+              assert dado.get("ano", 0) >= 2023, f"Referência municipal desatualizada: {dado}"
+              print(municipio, uf, dado)
+          print("Ipea/Atlas: série municipal acessível, municípios identificados e taxas interpretadas.")
+          PY
       - name: Verificar APIs oficiais do IBGE em tempo real
         run: |
           python - <<'PY'
