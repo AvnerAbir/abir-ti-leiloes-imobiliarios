@@ -105,10 +105,10 @@ def gerar_relatorio_html(df):
     try:
         from relatorios.inteligencia_economica_ibge import (
             obter_uf, localizar_municipio, buscar_pib,
-            buscar_pib_per_capita, formatar_numero
+            buscar_pib_per_capita, formatar_numero, informacao_cache
         )
     except Exception:
-        obter_uf = localizar_municipio = buscar_pib = buscar_pib_per_capita = formatar_numero = None
+        obter_uf = localizar_municipio = buscar_pib = buscar_pib_per_capita = formatar_numero = informacao_cache = None
 
     for municipio, estado in municipios_unicos:
         uf = obter_uf(estado) if obter_uf else None
@@ -150,6 +150,18 @@ def gerar_relatorio_html(df):
             linhas.append(linha_economica("💰", "PIB per capita", valor_pc, per_capita.get("ano", "—")))
         else:
             linhas.append(linha_economica("💰", "PIB per capita", "Indisponível", "—"))
+
+        if informacao_cache:
+            for rotulo, chave in [
+                ("PIB municipal", f"ibge_pib_municipal:{codigo}"),
+                ("PIB per capita", f"ibge_pib_per_capita:{codigo}"),
+            ]:
+                info_cache = informacao_cache(chave)
+                if info_cache:
+                    texto_consulta = "Consultado em " + info_cache["data"]
+                    if info_cache["vencido"]:
+                        texto_consulta += " — dado anterior mantido; atualização IBGE pendente"
+                    linhas.append(linha_economica("🗓️", "Consulta: " + rotulo, texto_consulta, "—"))
 
         notas = (
             "<p class='econ-source'>PIB municipal: IBGE/SIDRA, tabela 5938, variável 37. "
