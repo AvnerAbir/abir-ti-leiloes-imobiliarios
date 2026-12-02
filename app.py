@@ -18,9 +18,9 @@ PASTA = Path(__file__).parent
 ARQUIVO_BASE = PASTA / "coleta" / "base_consolidada_com_caixa.csv"
 ARQUIVO_USUARIOS = PASTA / "usuarios.json"
 
-# Manter True durante o desenvolvimento.
-# Antes da publicacao, a autenticacao sera obrigatoria.
-MODO_TESTE_SEM_LOGIN = False
+# Acesso público temporário autorizado para a reunião.
+# Após a reunião, alterar para False para reativar a autenticação.
+MODO_TESTE_SEM_LOGIN = True
 
 st.set_page_config(
     page_title="ABIR TI | Leilões Imobiliários",
@@ -207,14 +207,12 @@ def validar_login(usuario, senha):
 
 def verificar_acesso():
 
-    usuarios = carregar_usuarios()
-
-    if usuarios is None and MODO_TESTE_SEM_LOGIN:
-
+    if MODO_TESTE_SEM_LOGIN:
         st.session_state["autenticado"] = True
-        st.session_state["perfil_atual"] = "Desenvolvimento"
-
+        st.session_state["perfil_atual"] = "Acesso temporário"
         return True
+
+    usuarios = carregar_usuarios()
 
     if not usuarios:
 
@@ -523,12 +521,11 @@ with st.sidebar:
 
     st.subheader("Filtros de pesquisa")
 
-    if st.button("Sair da plataforma", use_container_width=True):
-
-        st.session_state["autenticado"] = False
-        st.session_state["perfil_atual"] = None
-
-        st.rerun()
+    if not MODO_TESTE_SEM_LOGIN:
+        if st.button("Sair da plataforma", use_container_width=True):
+            st.session_state["autenticado"] = False
+            st.session_state["perfil_atual"] = None
+            st.rerun()
 
 
 # ==========================================================
