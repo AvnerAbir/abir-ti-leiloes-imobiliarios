@@ -13,11 +13,15 @@ import re
 import time
 from pathlib import Path
 from datetime import datetime
+from io import BytesIO
 
+import qrcode
 import requests
 from docx import Document
 from docx.shared import Cm, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 
 from relatorios.inteligencia_economica_ibge import adicionar_indicadores_economicos
 from relatorios.inteligencia_territorial import adicionar_indicadores_territoriais
@@ -358,6 +362,48 @@ def _add_bullet(doc, texto):
     doc.add_paragraph(texto, style="List Bullet")
 
 
+def _adicionar_hyperlink(paragrafo, texto, url):
+    """Adiciona um hyperlink clicável ao documento Word."""
+    rel_id = paragrafo.part.relate_to(
+        url,
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+        is_external=True,
+    )
+    hyperlink = OxmlElement("w:hyperlink")
+    hyperlink.set(qn("r:id"), rel_id)
+
+    run = OxmlElement("w:r")
+    propriedades = OxmlElement("w:rPr")
+    cor = OxmlElement("w:color")
+    cor.set(qn("w:val"), "0563C1")
+    propriedades.append(cor)
+    sublinhado = OxmlElement("w:u")
+    sublinhado.set(qn("w:val"), "single")
+    propriedades.append(sublinhado)
+    run.append(propriedades)
+
+    texto_xml = OxmlElement("w:t")
+    texto_xml.text = texto
+    run.append(texto_xml)
+    hyperlink.append(run)
+    paragrafo._p.append(hyperlink)
+
+
+def _adicionar_link_e_qrcode(doc, url):
+    """Inclui link clicável e QR Code para o anúncio individual."""
+    paragrafo = doc.add_paragraph("Anúncio: ")
+    _adicionar_hyperlink(paragrafo, "Abrir anúncio do imóvel", url)
+
+    imagem_qr = qrcode.make(url)
+    buffer_qr = BytesIO()
+    imagem_qr.save(buffer_qr, format="PNG")
+    buffer_qr.seek(0)
+
+    paragrafo_qr = doc.add_paragraph("QR Code para acesso direto ao anúncio:")
+    paragrafo_qr.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    doc.add_picture(buffer_qr, width=Cm(3.2))
+
+
 
 def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int | None = None) -> bytes:
     """Gera relatório DOCX a partir das linhas filtradas no painel."""
@@ -443,8 +489,10 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         doc.add_paragraph(f"Ocupação informada na fonte: {_texto(row.get('Ocupacao'))} | Matrícula: {_texto(row.get('Matricula'))}")
         # O edital não é transcrito no relatório; o anúncio original permanece como referência.
         link = _texto(row.get("Link"))
-        if link.startswith("http"):
-            doc.add_paragraph(f"Anúncio: {link}")
+        if link.startswith(("http://", "https://")):
+            _adicionar_link_e_qrcode(doc, link)
+        else:
+            doc.add_paragraph("Anúncio: link direto não disponível na base.")
 
         if consultar_geografia:
             doc.add_heading("Realidade geográfica do entorno", level=3)
@@ -503,7 +551,6 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         footer = section.footer.paragraphs[0]
         footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
         footer.add_run("ABIR TI | Relatório gerado automaticamente")
-    from io import BytesIO
     buffer = BytesIO()
     doc.save(buffer)
     return buffer.getvalue()
