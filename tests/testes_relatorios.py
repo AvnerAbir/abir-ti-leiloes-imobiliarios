@@ -356,15 +356,15 @@ def test_parser_ipea_resolve_codigo_municipal_ipea_de_seis_digitos():
 def test_parser_ipea_indice_legado_processa_muitos_municipios():
     mapa = {
         f"{codigo:06d}0": {"municipio": f"Município {codigo}", "uf": "SP"}
-        for codigo in range(1000, 2500)
+        for codigo in range(110000, 111500)
     }
     payload = [
         {"regiao_id": f"{codigo:06d}", "periodo": "2024-01-15T00:00:00.000Z", "valor": 12.5}
-        for codigo in range(1000, 2500)
+        for codigo in range(110000, 111500)
     ]
     dados = criminalidade._extrair_observacoes(payload, mapa)
     assert len(dados) == 1500
-    assert dados["0010000"] == {"ano": 2024, "valor": 12.5}
+    assert dados["1100000"] == {"ano": 2024, "valor": 12.5}
 
 
 def test_parser_ipea_aceita_observacoes_aninhadas():
