@@ -386,7 +386,7 @@ if df.empty:
 
     st.info(
         "Verifique o arquivo "
-        "coleta/base_consolidada_leiloes.csv"
+        "coleta/base_consolidada_com_caixa.csv"
     )
 
     st.stop()
