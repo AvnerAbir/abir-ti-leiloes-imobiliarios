@@ -103,6 +103,23 @@ def _cache_salvar(chave, valor, cache_local=None):
         _cache_persistir()
 
 
+
+def informacao_cache(chave):
+    """Metadados da consulta que originou o valor usado no relatório."""
+    _cache_carregar()
+    with _CACHE_LOCK:
+        item = _CACHE_IBGE.get(chave)
+        if not item:
+            return None
+        try:
+            instante = float(item["consultado_em"])
+            dias = max(0, int((time.time() - instante) // 86400))
+            data = time.strftime("%d/%m/%Y", time.localtime(instante))
+            return {"data": data, "dias": dias, "vencido": dias >= 90}
+        except (KeyError, TypeError, ValueError, OSError):
+            return None
+
+
 def normalizar(valor):
     texto = unicodedata.normalize("NFKD", str(valor or ""))
     texto = "".join(c for c in texto if not unicodedata.combining(c))
