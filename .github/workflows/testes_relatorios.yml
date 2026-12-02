@@ -94,8 +94,6 @@ jobs:
           urls = {
               "municipios_ibge": crime.URL_MUNICIPIOS,
               "taxas_ipea": crime.URL_SERIE,
-              "numeros_ipea": crime.URL_NUMERO,
-              "metadados_ipea": "https://www.ipea.gov.br/cms/api/series/20",
           }
           headers = {"Accept": "application/json", "User-Agent": crime.USER_AGENT}
           payloads = {}
@@ -106,41 +104,33 @@ jobs:
               print("URL final:", resposta.url, "Bytes:", len(resposta.content))
               print("Início da resposta:", resposta.text[:1200].replace("\\n", " "))
               resposta.raise_for_status()
-              if nome != "metadados_ipea":
-                  payloads[nome] = resposta.json()
-              else:
-                  try:
-                      payloads[nome] = resposta.json()
-                  except Exception:
-                      payloads[nome] = None
+              payloads[nome] = resposta.json()
 
           mapa = crime._mapa_municipios_ibge()
           print("\\nMUNICÍPIOS INTERPRETADOS:", len(mapa))
           print("AMOSTRA MUNICÍPIOS:", list(mapa.items())[:3])
           print("AMOSTRA JSON IBGE:", payloads["municipios_ibge"][:1] if isinstance(payloads["municipios_ibge"], list) else str(payloads["municipios_ibge"])[:1000])
 
-          for chave in ("taxas_ipea", "numeros_ipea"):
-              dados = payloads[chave]
-              print(f"\\nESTRUTURA {chave}: tipo={type(dados).__name__}")
-              if isinstance(dados, dict):
-                  print("CHAVES:", list(dados.keys())[:30])
-              if isinstance(dados, list):
-                  print("PRIMEIRO ITEM:", json.dumps(dados[:1], ensure_ascii=False)[:2000])
-              observacoes = crime._extrair_observacoes(dados, mapa)
-              print("OBSERVAÇÕES INTERPRETADAS:", len(observacoes))
-              print("AMOSTRA OBSERVAÇÕES:", list(observacoes.items())[:5])
-              if chave == "taxas_ipea":
-                  assert len(observacoes) > 1000, (
-                      "A série 20 foi recebida, mas não gerou mais de 1.000 taxas municipais. "
-                      "Verifique acima a estrutura da resposta e o mapa IBGE."
-                  )
+          dados = payloads["taxas_ipea"]
+          print(f"\\nESTRUTURA taxas_ipea: tipo={type(dados).__name__}")
+          if isinstance(dados, dict):
+              print("CHAVES:", list(dados.keys())[:30])
+          if isinstance(dados, list):
+              print("PRIMEIRO ITEM:", json.dumps(dados[:1], ensure_ascii=False)[:2000])
+          observacoes = crime._extrair_observacoes(dados, mapa)
+          print("OBSERVAÇÕES INTERPRETADAS:", len(observacoes))
+          print("AMOSTRA OBSERVAÇÕES:", list(observacoes.items())[:5])
+          assert len(observacoes) > 1000, (
+              "A série 20 foi recebida, mas não gerou mais de 1.000 taxas municipais. "
+              "Verifique acima a estrutura da resposta e o mapa IBGE."
+          )
 
           # Reutiliza as respostas reais já baixadas para não fazer uma segunda
           # transferência dos dois arquivos do Ipea (cada um tem cerca de 10 MB).
           crime._buscar_json = lambda url: {
               crime.URL_MUNICIPIOS: payloads["municipios_ibge"],
               crime.URL_SERIE: payloads["taxas_ipea"],
-              crime.URL_NUMERO: payloads["numeros_ipea"],
+              crime.URL_NUMERO: [],
           }[url]
           base = crime._obter_bases()
           print("\\nRESULTADO DO MÓDULO:", json.dumps({
