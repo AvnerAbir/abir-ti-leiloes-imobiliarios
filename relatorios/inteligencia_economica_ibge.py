@@ -315,6 +315,10 @@ def adicionar_indicadores_economicos(doc, imovel, cache):
             if pib:
                 doc.add_paragraph(f"PIB municipal: R$ {formatar_numero(pib['pib_mil_reais'] / 1000)} milhões")
                 doc.add_paragraph(f"Ano de referência do PIB: {pib['ano']}")
+                info_cache = informacao_cache(f"ibge_pib_municipal:{codigo}")
+                if info_cache:
+                    aviso = " (cache anterior; atualização pendente)" if info_cache["vencido"] else ""
+                    doc.add_paragraph(f"Consulta ao IBGE: {info_cache['data']}{aviso}")
                 doc.add_paragraph("Fonte: IBGE, API de Agregados v3/SIDRA, tabela 5938, variável 37. Abrangência municipal; valores a preços correntes.")
             else:
                 doc.add_paragraph("PIB municipal não disponível.")
@@ -326,6 +330,10 @@ def adicionar_indicadores_economicos(doc, imovel, cache):
             if per_capita:
                 doc.add_paragraph(f"PIB per capita: R$ {formatar_numero(per_capita['pib_per_capita'])}")
                 doc.add_paragraph(f"Ano de referência do PIB per capita: {per_capita['ano']}")
+                info_cache = informacao_cache(f"ibge_pib_per_capita:{codigo}")
+                if info_cache:
+                    aviso = " (cache anterior; atualização pendente)" if info_cache["vencido"] else ""
+                    doc.add_paragraph(f"Consulta ao IBGE: {info_cache['data']}{aviso}")
                 doc.add_paragraph("Fonte: IBGE, indicador 47001. Abrangência municipal; valor por habitante.")
             else:
                 doc.add_paragraph("PIB per capita não disponível.")
