@@ -442,11 +442,32 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
     doc.add_paragraph(f"Imóveis com preço de referência numérico: {len(ofertas)}")
     doc.add_paragraph(f"Imóveis com avaliação e preço de referência comparáveis: {len(descontos)}")
     if descontos:
-        doc.add_paragraph(f"Deságio médio indicativo: {sum(descontos)/len(descontos):.2f}%")
-        doc.add_paragraph(f"Deságio mediano indicativo: {sorted(descontos)[len(descontos)//2]:.2f}%")
+        doc.add_paragraph(f"Deságio médio indicativo sobre avaliação: {sum(descontos)/len(descontos):.2f}%")
+        doc.add_paragraph(f"Deságio mediano indicativo sobre avaliação: {sorted(descontos)[len(descontos)//2]:.2f}%")
     else:
-        doc.add_paragraph("Não há dados numéricos suficientes para calcular deságio.")
-    doc.add_paragraph("Critério: (avaliação − preço de referência) ÷ avaliação. O preço de referência prioriza lance inicial; na ausência, usa 1ª praça e depois 2ª praça. Conferir as condições do edital e custos adicionais antes de decisão de investimento.")
+        doc.add_paragraph("Deságio sobre avaliação: não calculável porque a base não contém valores numéricos de avaliação para os imóveis selecionados.")
+
+    # Comparação entre as praças, que não deve ser confundida com desconto
+    # sobre valor de mercado: mede apenas a redução prevista entre etapas.
+    valores_primeira = [_numero(row.get("Valor_Primeira_Praca")) for row in registros]
+    valores_segunda = [_numero(row.get("Valor_Segunda_Praca")) for row in registros]
+    pares_pracas = [
+        (a, b) for a, b in zip(valores_primeira, valores_segunda)
+        if a is not None and b is not None and a > 0
+    ]
+    doc.add_paragraph(f"Imóveis com valores de 1ª e 2ª praça disponíveis: {len(pares_pracas)}")
+    if pares_pracas:
+        total_primeira = sum(a for a, _ in pares_pracas)
+        total_segunda = sum(b for _, b in pares_pracas)
+        reducoes = [(a - b) / a * 100 for a, b in pares_pracas]
+        doc.add_paragraph(f"Soma dos valores de 1ª praça: {_moeda(total_primeira)}")
+        doc.add_paragraph(f"Soma dos valores de 2ª praça: {_moeda(total_segunda)}")
+        doc.add_paragraph(f"Redução média anunciada da 1ª para a 2ª praça: {sum(reducoes)/len(reducoes):.2f}%")
+        doc.add_paragraph("A comparação acima representa somente a diferença entre os valores publicados para as praças. Não é avaliação independente, deságio sobre valor de mercado nem garantia de venda pelo preço indicado.")
+    else:
+        doc.add_paragraph("Não há pares numéricos de 1ª e 2ª praça suficientes para comparação.")
+
+    doc.add_paragraph("Critério do deságio: (avaliação − preço de referência) ÷ avaliação. O preço de referência prioriza lance inicial; na ausência, usa 1ª praça e depois 2ª praça. Conferir edital, matrícula, débitos, ocupação e custos adicionais antes de qualquer decisão.")
 
     doc.add_heading("2. Fichas individualizadas", level=1)
     # INTEGRACAO GEOGRAFICA ABIR TI
