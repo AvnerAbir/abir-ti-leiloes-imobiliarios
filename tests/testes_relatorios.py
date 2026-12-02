@@ -10,6 +10,7 @@ from relatorios import inteligencia_economica_ibge as ibge
 from relatorios import gerador_relatorio_html as html
 from relatorios import publicador_html_github as publicador
 from relatorios import inteligencia_criminalidade as criminalidade
+from relatorios import inteligencia_territorial as territorial
 
 
 def sample_df():
@@ -120,6 +121,7 @@ def test_html_generation_escapes_content_and_deduplicates_municipal_calls(monkey
                         lambda codigo, cache: calls.__setitem__("pib", calls["pib"] + 1) or {"ano": "2023", "pib_mil_reais": 1000000})
     monkeypatch.setattr(ibge, "buscar_pib_per_capita",
                         lambda codigo, cache: calls.__setitem__("pc", calls["pc"] + 1) or {"ano": "2023", "pib_per_capita": 25000})
+    monkeypatch.setattr(territorial, "consultar_municipio", lambda municipio, uf: (pd.DataFrame(), pd.DataFrame(), pd.DataFrame()))
     monkeypatch.setattr(criminalidade, "_obter_bases", lambda: {
         "data_consulta": "2026-12-02",
         "municipios": {"2910800": {"municipio": "Feira de Santana", "uf": "BA"}},
@@ -157,6 +159,7 @@ def test_word_docx_generation_without_geocoding(monkeypatch):
     monkeypatch.setattr(word, "adicionar_indicadores_economicos", lambda doc, row, cache: None)
     monkeypatch.setattr(word, "adicionar_indicadores_territoriais", lambda doc, row: None)
     monkeypatch.setattr(word, "adicionar_indicadores_economicos", lambda doc, row, cache: None)
+    monkeypatch.setattr(territorial, "consultar_municipio", lambda municipio, uf: (pd.DataFrame(), pd.DataFrame(), pd.DataFrame()))
     monkeypatch.setattr(criminalidade, "obter_indicador_criminalidade", lambda municipio, uf: {
         "status": "ok", "classificacao": "Médio", "taxa_por_100_mil": 12.5,
         "homicidios_registrados": 80, "ano": 2024, "data_consulta": "2026-12-02",
