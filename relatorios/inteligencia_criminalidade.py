@@ -137,9 +137,13 @@ def _obter_bases():
     try:
         mapa = _mapa_municipios_ibge()
         taxas_payload = _buscar_json(URL_SERIE)
-        numeros_payload = _buscar_json(URL_NUMERO)
         taxas = _extrair_observacoes(taxas_payload, mapa)
-        numeros = _extrair_observacoes(numeros_payload, mapa)
+        try:
+            numeros_payload = _buscar_json(URL_NUMERO)
+            numeros = _extrair_observacoes(numeros_payload, mapa)
+        except Exception:
+            # A taxa permite a classificação; o número absoluto é complementar.
+            numeros = {}
         if not taxas:
             raise ValueError("A API do Ipea respondeu, mas o formato da série municipal não foi reconhecido.")
         resultado = {
