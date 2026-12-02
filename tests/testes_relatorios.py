@@ -208,3 +208,19 @@ def test_base_consolidada_carregada_pelo_app_tem_campos_essenciais():
         "link_http_pct": round(links.mean() * 100, 2),
         "classificacao": df["Classificacao"].value_counts().to_dict() if "Classificacao" in df else {},
     })
+
+
+def test_informacao_cache_informa_data_e_vencimento(monkeypatch, tmp_path):
+    chave = "teste_data_cache_abir"
+    agora = [2_000_000_000.0]
+    monkeypatch.setattr(ibge.time, "time", lambda: agora[0])
+    monkeypatch.setattr(ibge, "CACHE_ARQUIVO", tmp_path / "cache_ibge.json")
+    monkeypatch.setattr(ibge, "_CACHE_CARREGADO", True)
+    ibge._CACHE_IBGE.clear()
+    ibge._cache_salvar(chave, {"valor": 1}, {})
+    info = ibge.informacao_cache(chave)
+    assert info and info["data"]
+    assert info["dias"] == 0 and info["vencido"] is False
+    agora[0] += ibge.CACHE_TTL_SEGUNDOS + 1
+    info = ibge.informacao_cache(chave)
+    assert info["vencido"] is True
