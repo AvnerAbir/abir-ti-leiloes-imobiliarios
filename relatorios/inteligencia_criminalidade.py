@@ -90,6 +90,21 @@ def _mapa_municipios_ibge():
     return mapa
 
 
+def _resolver_codigo_municipal(ident, mapa_ibge):
+    """Resolve o código municipal de 6 dígitos usado pelo Ipea para o IBGE de 7 dígitos."""
+    ident = str(ident)
+    if ident in mapa_ibge:
+        return ident
+    if ident.isdigit() and len(ident) == 6:
+        candidatos = [
+            codigo for codigo in mapa_ibge
+            if str(codigo).isdigit() and str(codigo).startswith(ident)
+        ]
+        if len(candidatos) == 1:
+            return candidatos[0]
+    return None
+
+
 def _extrair_observacoes(payload, mapa_ibge):
     """Converte JSON plano ou aninhado em {id_ibge: {ano, valor}}."""
     saida = {}
@@ -112,7 +127,9 @@ def _extrair_observacoes(payload, mapa_ibge):
                           if item.get(k) is not None and not isinstance(item.get(k), (dict, list))), None)
         if ident and ano_raw is not None and valor_raw is not None and str(valor_raw).strip() != "":
             ident = str(int(ident)) if str(ident).isdigit() else str(ident)
-            if ident in mapa_ibge:
+            codigo_resolvido = _resolver_codigo_municipal(ident, mapa_ibge)
+            if codigo_resolvido:
+                ident = codigo_resolvido
                 try:
                     ano = int(str(ano_raw)[:4])
                 except (TypeError, ValueError):
