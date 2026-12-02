@@ -7,3 +7,7 @@ dados_geograficos/
 relatorios/teste_*.docx
 teste_*.docx
 banco/leiloes_imoveis.db
+
+# Cache runtime dos indicadores IBGE (não versionar dados locais)
+relatorios/cache_indicadores_ibge.json
+relatorios/cache_indicadores_ibge.json.tmp
