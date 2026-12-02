@@ -268,7 +268,8 @@ def gerar_relatorio_html(df):
             "<div class='crime-stats'><div><span>⚠️ Taxa de homicídios</span><strong>" + taxa_txt
             + "</strong><small>por 100 mil habitantes</small></div><div><span>📊 Homicídios registrados</span><strong>"
             + quantidade_txt + "</strong><small>ocorrências no ano</small></div></div>"
-            "<p class='crime-source'>Classificação analítica ABIR TI: baixo até 10; médio acima de 10 até 30; alto acima de 30 homicídios registrados por 100 mil habitantes. Não é classificação oficial.</p>"
+            "<p class='crime-source'>Classificação analítica ABIR TI: baixo até 10; médio acima de 10 até 30; alto acima de 30 homicídios registrados por 100 mil habitantes. Não é classificação oficial e não representa toda a criminalidade.</p>"
+            "<p class='crime-source'>Indicador agregado do município: não descreve ocorrências na rua, no bairro ou no endereço do imóvel.</p>"
             "<p class='crime-source'>Fonte: Ipea — Atlas da Violência, séries municipais de homicídios registrados; SIM/MS. "
             "<a href='" + _e(dado.get("url_fonte", "https://www.ipea.gov.br/atlasviolencia/")) + "' target='_blank' rel='noopener'>Consultar fonte</a>. "
             + _e("Consulta: " + str(dado.get("data_consulta", "—"))) + "</p>"
