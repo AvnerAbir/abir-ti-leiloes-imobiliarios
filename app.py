@@ -804,38 +804,6 @@ if not dados_selecionados.empty:
     ).drop(columns=["_id_relatorio_abir"])
 quantidade_selecionada = len(dados_selecionados)
 
-st.divider()
-with st.expander("📊 Relatório Word — Inteligência Imobiliária", expanded=True):
-    st.write(f"Imóveis selecionados para o relatório: **{quantidade_selecionada}**")
-    st.caption("Marque os imóveis nas caixas de seleção dos resultados abaixo.")
-    incluir_geografia = st.checkbox(
-        "Incluir pesquisa geográfica no OpenStreetMap",
-        value=True, key="geografia_relatorio_abir_v4"
-    )
-    if incluir_geografia:
-        st.caption("Equipamentos e serviços próximos serão pesquisados quando houver endereço ou bairro localizável. Segurança pública e Defesa Civil permanecem como estatísticas municipais.")
-    if st.button(
-        "Gerar relatório Word", key="gerar_relatorio_abir_v2",
-        disabled=quantidade_selecionada == 0 or quantidade_selecionada > 100,
-        use_container_width=True
-    ):
-        try:
-            from relatorios.gerador_relatorio_abir import gerar_relatorio
-            with st.spinner("Gerando o relatório Word..."):
-                arquivo_docx = gerar_relatorio(
-                    dados_selecionados, consultar_geografia=incluir_geografia,
-                    limite_geografia=10 if incluir_geografia else None
-                )
-            st.success("Relatório gerado com sucesso!")
-            st.download_button(
-                "📥 Baixar relatório Word", data=arquivo_docx,
-                file_name="relatorio_inteligencia_abir.docx",
-                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                key="download_relatorio_abir_v2", use_container_width=True
-            )
-        except Exception as exc:
-            st.error(f"Não foi possível gerar o relatório: {type(exc).__name__}: {exc}")
-            st.exception(exc)
 
 
 
@@ -1057,6 +1025,56 @@ else:
                         link,
                         use_container_width=True
                     )
+
+
+
+    # O painel fica depois das caixas de seleção, para que a contagem
+    # e a disponibilidade do botão reflitam a seleção recém-realizada.
+    ids_selecionados = st.session_state.get("abir_imoveis_selecionados", set())
+    mascara_selecionados = resultado.apply(
+        lambda linha: _id_imovel_abir(linha) in ids_selecionados, axis=1
+    )
+    dados_selecionados = resultado.loc[mascara_selecionados].copy()
+    if not dados_selecionados.empty:
+        dados_selecionados["_id_relatorio_abir"] = dados_selecionados.apply(_id_imovel_abir, axis=1)
+        dados_selecionados = dados_selecionados.drop_duplicates(
+            subset=["_id_relatorio_abir"], keep="first"
+        ).drop(columns=["_id_relatorio_abir"])
+    quantidade_selecionada = len(dados_selecionados)
+
+    st.divider()
+    with st.expander("📊 Relatório Word — Inteligência Imobiliária", expanded=True):
+        st.write(f"Imóveis selecionados para o relatório: **{quantidade_selecionada}**")
+        st.caption("Marque os imóveis nas caixas de seleção dos resultados abaixo.")
+        incluir_geografia = st.checkbox(
+            "Incluir pesquisa geográfica no OpenStreetMap",
+            value=True, key="geografia_relatorio_abir_v4"
+        )
+        if incluir_geografia:
+            st.caption("Equipamentos e serviços próximos serão pesquisados quando houver endereço ou bairro localizável. Segurança pública e Defesa Civil permanecem como estatísticas municipais.")
+        if st.button(
+            "Gerar relatório Word", key="gerar_relatorio_abir_v2",
+            disabled=quantidade_selecionada == 0 or quantidade_selecionada > 100,
+            use_container_width=True
+        ):
+            try:
+                from relatorios.gerador_relatorio_abir import gerar_relatorio
+                with st.spinner("Gerando o relatório Word..."):
+                    arquivo_docx = gerar_relatorio(
+                        dados_selecionados, consultar_geografia=incluir_geografia,
+                        limite_geografia=10 if incluir_geografia else None
+                    )
+                st.success("Relatório gerado com sucesso!")
+                st.download_button(
+                    "📥 Baixar relatório Word", data=arquivo_docx,
+                    file_name="relatorio_inteligencia_abir.docx",
+                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    key="download_relatorio_abir_v2", use_container_width=True
+                )
+            except Exception as exc:
+                st.error(f"Não foi possível gerar o relatório: {type(exc).__name__}: {exc}")
+                st.exception(exc)
+    
 
 
     # ------------------------------------------------------
