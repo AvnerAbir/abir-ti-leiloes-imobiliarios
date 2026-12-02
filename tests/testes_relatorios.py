@@ -8,6 +8,7 @@ import pytest
 
 from relatorios import inteligencia_economica_ibge as ibge
 from relatorios import gerador_relatorio_html as html
+from relatorios import publicador_html_github as publicador
 
 
 def sample_df():
@@ -162,7 +163,8 @@ def test_python_sources_compile():
     for path in [pathlib.Path("app.py"), pathlib.Path("relatorios/gerador_relatorio_html.py"),
                  pathlib.Path("relatorios/gerador_relatorio_abir.py"),
                  pathlib.Path("relatorios/inteligencia_economica_ibge.py"),
-                 pathlib.Path("relatorios/inteligencia_territorial.py")]:
+                 pathlib.Path("relatorios/inteligencia_territorial.py"),
+                 pathlib.Path("relatorios/publicador_html_github.py")]:
         compile(path.read_text(encoding="utf-8-sig"), str(path), "exec")
 
 
@@ -278,3 +280,25 @@ def test_resposta_vazia_nao_renova_data_do_cache_antigo(monkeypatch, tmp_path):
     monkeypatch.setattr(ibge.requests, "get", Mock(return_value=response))
     assert ibge.buscar_pib("2910800", {}) == antigo
     assert ibge._CACHE_IBGE[chave]["consultado_em"] == consultado_em
+
+
+
+def test_publicador_html_exige_token(monkeypatch):
+    with pytest.raises(RuntimeError, match="github_token"):
+        publicador.publicar_relatorio_html("<!doctype html><html></html>", token="")
+
+
+def test_publicador_html_cria_link_unico_e_envia_conteudo(monkeypatch):
+    resposta = Mock(status_code=201)
+    monkeypatch.setattr(publicador.requests, "put", Mock(return_value=resposta))
+    link = publicador.publicar_relatorio_html(
+        "<!doctype html><html><body>Teste</body></html>",
+        token="token-de-teste",
+    )
+    chamada = publicador.requests.put.call_args
+    assert chamada.args[0].startswith("https://api.github.com/repos/AvnerAbir/")
+    assert chamada.kwargs["headers"]["Authorization"] == "Bearer token-de-teste"
+    assert chamada.kwargs["json"]["message"].startswith("Publica relatório HTML")
+    assert chamada.kwargs["json"]["content"]
+    assert link.startswith("https://raw.githack.com/AvnerAbir/abir-ti-leiloes-imobiliarios/main/relatorios_publicos/")
+    assert link.endswith(".html")
