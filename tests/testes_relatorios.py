@@ -183,6 +183,7 @@ def test_python_sources_compile():
                  pathlib.Path("relatorios/inteligencia_economica_ibge.py"),
                  pathlib.Path("relatorios/inteligencia_territorial.py"),
                  pathlib.Path("relatorios/inteligencia_criminalidade.py"),
+                 pathlib.Path("relatorios/inteligencia_criminalidade.py"),
                  pathlib.Path("relatorios/publicador_html_github.py")]:
         compile(path.read_text(encoding="utf-8-sig"), str(path), "exec")
 
