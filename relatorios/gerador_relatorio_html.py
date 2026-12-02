@@ -221,14 +221,26 @@ def gerar_relatorio_html(df):
                 registros_sinesp_por_municipio[(municipio, estado)] = []
 
     def cartao_criminalidade(dado, municipio, estado):
+        registros = registros_sinesp_por_municipio.get((municipio, estado), [])
         if dado.get("status") != "ok":
             mensagem = dado.get("mensagem", "Indicador municipal não disponível.")
+            linhas_sinesp = ""
+            if registros:
+                linhas_sinesp = "<div class='crime-records'><b>📋 Registros municipais disponíveis (SINESP)</b><ul>"
+                for item in registros:
+                    ocorr = item.get("total_ocorrencias")
+                    vit = item.get("total_vitimas")
+                    ocorr_txt = "não informado" if ocorr is None else f"{float(ocorr):,.0f}".replace(",", ".")
+                    vit_txt = "não informado" if vit is None else f"{float(vit):,.0f}".replace(",", ".")
+                    linhas_sinesp += "<li>" + _e(item.get("periodo")) + " — " + _e(item.get("evento")) + ": " + ocorr_txt + " ocorrências; " + vit_txt + " vítimas</li>"
+                linhas_sinesp += "</ul></div>"
             return (
                 "<article class='crime-card crime-na'>"
                 "<div class='crime-head'><span class='crime-icon'>🛡️</span><div><b>Segurança pública municipal</b>"
                 "<small>" + _e(municipio + "/" + estado) + "</small></div></div>"
                 "<p class='muted'>" + _e(mensagem) + "</p>"
-                "<p class='crime-source'>Sem dado válido: nenhuma classificação foi atribuída.</p></article>"
+                "<p class='crime-source'>Sem taxa municipal de homicídios válida: nenhuma classificação foi atribuída.</p>"
+                + linhas_sinesp + "</article>"
             )
         taxa = dado.get("taxa_por_100_mil")
         taxa_txt = f"{taxa:.1f}".replace(".", ",") if taxa is not None else "N/D"
