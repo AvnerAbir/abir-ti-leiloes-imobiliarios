@@ -81,6 +81,10 @@ def _mapa_municipios_ibge():
         nome = item.get("nome")
         ident = str(item.get("id", ""))
         uf = (((item.get("microrregiao") or {}).get("mesorregiao") or {}).get("UF") or {}).get("sigla", "")
+        if not uf:
+            uf = (((item.get("regiao-imediata") or {}).get("regiao-intermediaria") or {}).get("UF") or {}).get("sigla", "")
+        if not uf:
+            uf = ((item.get("regiao-intermediaria") or {}).get("UF") or {}).get("sigla", "")
         if nome and ident:
             mapa[ident] = {"municipio": nome, "uf": uf}
     return mapa
