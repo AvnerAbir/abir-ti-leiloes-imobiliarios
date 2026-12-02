@@ -188,10 +188,15 @@ def gerar_relatorio_html(df):
 
     # Segurança pública: uma consulta por município, reutilizada em todas as fichas.
     criminalidade_por_municipio = {}
+    registros_sinesp_por_municipio = {}
     try:
         from relatorios.inteligencia_criminalidade import obter_indicador_criminalidade
     except Exception:
         obter_indicador_criminalidade = None
+    try:
+        from relatorios.inteligencia_territorial import consultar_municipio
+    except Exception:
+        consultar_municipio = None
 
     for municipio, estado in municipios_unicos:
         if obter_indicador_criminalidade:
@@ -205,6 +210,15 @@ def gerar_relatorio_html(df):
             criminalidade_por_municipio[(municipio, estado)] = {
                 "status": "indisponivel", "mensagem": "Módulo de criminalidade indisponível."
             }
+        if consultar_municipio:
+            try:
+                seguranca, _desastres, _fontes = consultar_municipio(municipio, estado)
+                if seguranca is not None and not seguranca.empty:
+                    registros_sinesp_por_municipio[(municipio, estado)] = (
+                        seguranca.sort_values("periodo", ascending=False).head(4).to_dict(orient="records")
+                    )
+            except Exception:
+                registros_sinesp_por_municipio[(municipio, estado)] = []
 
     def cartao_criminalidade(dado, municipio, estado):
         if dado.get("status") != "ok":
@@ -223,6 +237,17 @@ def gerar_relatorio_html(df):
         classe = dado.get("classificacao", "Indisponível")
         classe_css = {"Baixo": "baixo", "Médio": "medio", "Alto": "alto"}.get(classe, "na")
         aviso = dado.get("aviso_atualizacao", "")
+        registros = registros_sinesp_por_municipio.get((municipio, estado), [])
+        linhas_sinesp = ""
+        if registros:
+            linhas_sinesp = "<div class='crime-records'><b>📋 Outros registros municipais disponíveis (SINESP)</b><ul>"
+            for item in registros:
+                ocorr = item.get("total_ocorrencias")
+                vit = item.get("total_vitimas")
+                ocorr_txt = "não informado" if ocorr is None else f"{float(ocorr):,.0f}".replace(",", ".")
+                vit_txt = "não informado" if vit is None else f"{float(vit):,.0f}".replace(",", ".")
+                linhas_sinesp += "<li>" + _e(item.get("periodo")) + " — " + _e(item.get("evento")) + ": " + ocorr_txt + " ocorrências; " + vit_txt + " vítimas</li>"
+            linhas_sinesp += "</ul></div>"
         return (
             "<article class='crime-card'>"
             "<div class='crime-head'><span class='crime-icon'>🛡️</span><div><b>Panorama de violência letal</b>"
@@ -235,6 +260,7 @@ def gerar_relatorio_html(df):
             "<p class='crime-source'>Fonte: Ipea — Atlas da Violência, séries municipais de homicídios registrados; SIM/MS. "
             "<a href='" + _e(dado.get("url_fonte", "https://www.ipea.gov.br/atlasviolencia/")) + "' target='_blank' rel='noopener'>Consultar fonte</a>. "
             + _e("Consulta: " + str(dado.get("data_consulta", "—"))) + "</p>"
+            + linhas_sinesp
             + ("<p class='muted'>" + _e(aviso) + "</p>" if aviso else "")
             + "</article>"
         )
@@ -342,7 +368,7 @@ nav h2,.section h2{color:var(--navy);margin:0 0 14px}nav a{display:inline-block;
 .crime-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0}
 .crime-stats>div{background:white;border:1px solid var(--line);border-radius:8px;padding:10px}
 .crime-stats span,.crime-stats small{display:block;color:var(--muted);font-size:12px}.crime-stats strong{display:block;font-size:24px;color:var(--navy)}
-.crime-source{font-size:11px;color:var(--muted);margin:6px 0}.crime-na{border-left-color:#aab5bf}.econ-card h3{color:var(--navy);margin:0 0 12px}.econ-table th,.econ-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}.econ-table thead th{background:#edf4f4;color:var(--navy)}.econ-table tbody th{font-weight:600;color:#526578;background:#f8fafb}.econ-icon{width:42px;font-size:20px}.econ-source{font-size:12px;color:var(--muted);margin:7px 0 0}
+.crime-source{font-size:11px;color:var(--muted);margin:6px 0}.crime-records{font-size:12px;margin-top:10px}.crime-records ul{margin:5px 0;padding-left:20px}.crime-records li{margin:3px 0}.crime-na{border-left-color:#aab5bf}.econ-card h3{color:var(--navy);margin:0 0 12px}.econ-table th,.econ-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}.econ-table thead th{background:#edf4f4;color:var(--navy)}.econ-table tbody th{font-weight:600;color:#526578;background:#f8fafb}.econ-icon{width:42px;font-size:20px}.econ-source{font-size:12px;color:var(--muted);margin:7px 0 0}
 .bar-row{display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center;margin:10px 0}.bar-track{height:11px;background:#e8eef1;border-radius:20px;overflow:hidden}.bar-track i{display:block;height:100%;background:var(--teal);border-radius:20px}
 table{width:100%;border-collapse:collapse}.details th,.details td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.details th{width:31%;color:#526578;background:#f7f9fa;font-weight:600}
 .property{padding:0;overflow:hidden}.property-head{background:#edf4f4;padding:18px 22px}.property-head h3{margin:4px 0;color:var(--navy)}.property-head p{margin:4px 0;color:var(--muted)}.property-body{padding:18px 22px}.property-body h4{color:var(--navy);margin:22px 0 10px}.property-body .econ-card{margin:10px 0 18px}.qr-panel{display:flex;align-items:center;gap:20px;padding:15px 0;border-top:1px solid var(--line);margin-top:12px}.qr-panel img{width:130px;height:130px;object-fit:contain}.qr-panel p{margin:5px 0}.eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--teal);font-weight:bold}.details{padding:8px 20px}.links{padding:15px 22px 20px}.action{display:inline-block;background:var(--teal);color:white!important;padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:bold}.links a{color:var(--teal);font-weight:bold}.muted{color:var(--muted)}.note{background:#fff8e8;border-left:4px solid #d7a43b;padding:14px 16px;border-radius:5px}
