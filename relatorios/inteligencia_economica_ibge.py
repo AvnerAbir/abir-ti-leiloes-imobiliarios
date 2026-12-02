@@ -17,7 +17,7 @@ HEADERS = {"Accept": "application/json", "User-Agent": "ABIR-TI/1.0"}
 def normalizar(valor):
     texto = unicodedata.normalize("NFKD", str(valor or ""))
     texto = "".join(c for c in texto if not unicodedata.combining(c))
-    return re.sub(r"\\s+", " ", texto).strip().casefold()
+    return re.sub(r"\s+", " ", texto).strip().casefold()
 
 
 def obter_uf(estado):
@@ -94,7 +94,7 @@ def buscar_pib(codigo, cache):
             continue
         ano = next(
             (str(v) for v in item.values()
-             if re.fullmatch(r"20\\d{2}", str(v))),
+             if re.fullmatch(r"20\d{2}", str(v))),
             "Não identificado"
         )
         resultado = {"ano": ano, "pib_mil_reais": valor}
@@ -135,7 +135,7 @@ def buscar_pib_per_capita(codigo, cache):
                 continue
             anos_validos = sorted(
                 (ano for ano, valor in valores.items()
-                 if re.fullmatch(r"20\\d{2}", str(ano))
+                 if re.fullmatch(r"20\d{2}", str(ano))
                  and str(valor).strip() not in ("", "-", "..", "...", "X")),
                 reverse=True
             )
