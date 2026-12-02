@@ -160,3 +160,28 @@ Consultar o histórico de commits, conferir os arquivos efetivamente publicados 
 O código e o histórico do GitHub prevalecem em caso de divergência com esta documentação.
 
 Funcionalidades planejadas não devem ser apresentadas como concluídas.
+
+## 10. Compartilhamento público de relatórios HTML
+
+O aplicativo permite gerar um relatório HTML e publicar uma cópia individual em `relatorios_publicos/` no repositório. O link é servido pelo raw.githack.com para abrir o HTML no navegador.
+
+### Configuração obrigatória no Streamlit Community Cloud
+
+Em **Manage app → Settings → Secrets**, adicionar:
+
+```toml
+github_token = "COLE_AQUI_UM_TOKEN_FINE_GRAINED"
+github_owner = "AvnerAbir"
+github_repo = "abir-ti-leiloes-imobiliarios"
+github_branch = "main"
+```
+
+Criar um Fine-grained personal access token no GitHub limitado ao repositório `AvnerAbir/abir-ti-leiloes-imobiliarios`, com permissão **Contents: Read and write**. Não usar token clássico com acesso amplo. O token deve ficar somente nos Secrets do Streamlit, nunca no código ou neste repositório.
+
+### Atenção à privacidade
+
+- Nesta fase, qualquer pessoa que receba o link poderá abrir o relatório, sem login.
+- O arquivo HTML publicado fica armazenado no repositório público; o endereço difícil de adivinhar não equivale a controle de acesso.
+- Publicar somente informações adequadas à divulgação externa.
+- Para retirar um relatório, excluir o respectivo arquivo em `relatorios_publicos/`. A remoção na origem pode não invalidar imediatamente cópias temporárias mantidas por CDN/navegadores.
+- O serviço de visualização externo é gratuito e não oferece garantia formal de disponibilidade. Para uso institucional permanente, migrar para hospedagem própria com autenticação e revogação controlada.
