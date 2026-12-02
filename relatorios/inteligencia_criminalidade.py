@@ -95,7 +95,7 @@ def _extrair_observacoes(payload, mapa_ibge):
         ident = next((str(item.get(k)) for k in chaves_id if item.get(k) is not None), None)
         ano_raw = next((item.get(k) for k in chaves_ano if item.get(k) is not None), None)
         valor_raw = next((item.get(k) for k in chaves_valor if item.get(k) is not None and not isinstance(item.get(k), (dict, list))), None)
-        if not ident or not ano_raw or not valor_raw:
+        if not ident or ano_raw is None or valor_raw is None or str(valor_raw).strip() == "":
             continue
         # Algumas APIs publicam código municipal como inteiro sem zeros.
         ident = str(int(ident)) if ident.isdigit() else ident
