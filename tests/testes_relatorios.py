@@ -181,7 +181,7 @@ def test_python_sources_compile():
     for path in [pathlib.Path("app.py"), pathlib.Path("relatorios/gerador_relatorio_html.py"),
                  pathlib.Path("relatorios/gerador_relatorio_abir.py"),
                  pathlib.Path("relatorios/inteligencia_economica_ibge.py"),
-                 pathlib.Path("relatorios/inteligencia_territorial.py"),
+                 pathlib.Path("relatorios/inteligencia_territorial.py"),\n                 pathlib.Path("relatorios/inteligencia_criminalidade.py"),
                  pathlib.Path("relatorios/publicador_html_github.py")]:
         compile(path.read_text(encoding="utf-8-sig"), str(path), "exec")
 
@@ -320,3 +320,22 @@ def test_publicador_html_cria_link_unico_e_envia_conteudo(monkeypatch):
     assert chamada.kwargs["json"]["content"]
     assert link.startswith("https://raw.githack.com/AvnerAbir/abir-ti-leiloes-imobiliarios/main/relatorios_publicos/")
     assert link.endswith(".html")
+
+
+def test_classificacao_criminalidade_faixas_abir():
+    assert criminalidade.classificar_taxa(0) == "Baixo"
+    assert criminalidade.classificar_taxa(10) == "Baixo"
+    assert criminalidade.classificar_taxa(10.1) == "Médio"
+    assert criminalidade.classificar_taxa(30) == "Médio"
+    assert criminalidade.classificar_taxa(30.1) == "Alto"
+    assert criminalidade.classificar_taxa(None) == "Indisponível"
+
+
+def test_parser_ipea_preserva_taxa_zero_e_ano_mais_recente():
+    mapa = {"2910800": {"municipio": "Feira de Santana", "uf": "BA"}}
+    payload = [
+        {"regiao_id": "2910800", "periodo": "2023", "valor": 0},
+        {"regiao_id": "2910800", "periodo": "2024", "valor": 12.5},
+    ]
+    dados = criminalidade._extrair_observacoes(payload, mapa)
+    assert dados == {"2910800": {"ano": 2024, "valor": 12.5}}
