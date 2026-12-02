@@ -234,7 +234,9 @@ def buscar_pib(codigo, cache):
         raise
 
     if resultado is None and valor_antigo is not None:
-        resultado = valor_antigo
+        # Não renova a data do cache quando a API respondeu sem observação:
+        # o valor continua sendo contingência e conserva sua data original.
+        return valor_antigo
 
     _cache_salvar(chave, resultado, cache)
     return resultado
@@ -297,7 +299,9 @@ def buscar_pib_per_capita(codigo, cache):
         raise
 
     if resultado is None and valor_antigo is not None:
-        resultado = valor_antigo
+        # Não renova a data do cache quando a API respondeu sem observação:
+        # o valor continua sendo contingência e conserva sua data original.
+        return valor_antigo
 
     _cache_salvar(chave, resultado, cache)
     return resultado
