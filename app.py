@@ -393,6 +393,32 @@ if df.empty:
 
 
 # ==========================================================
+# VALIDACAO MINIMA DE LOCALIZACAO
+# ==========================================================
+
+# Não apresenta "NE" ou códigos numéricos como se fossem UF/município.
+# A base original é preservada; a correção é aplicada somente na camada do app.
+ufs_validas_abir = {
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO",
+    "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
+    "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"
+}
+estado_base = df["Estado"].astype(str).str.strip().str.upper()
+municipio_base = df["Municipio"].astype(str).str.strip()
+uf_invalida = ~estado_base.isin(ufs_validas_abir)
+municipio_vazio = municipio_base.eq("")
+municipio_numerico_sem_uf = uf_invalida & municipio_base.str.fullmatch(r"\\d+").fillna(False)
+localizacao_invalida = uf_invalida | municipio_vazio
+
+df.loc[uf_invalida, "Estado"] = ""
+df.loc[municipio_numerico_sem_uf, "Municipio"] = ""
+if "Classificacao" in df.columns:
+    df.loc[localizacao_invalida, "Classificacao"] = "Erro"
+
+QUANTIDADE_LOCALIZACAO_INVALIDA = int(localizacao_invalida.sum())
+
+
+# ==========================================================
 # GARANTIR COLUNAS
 # ==========================================================
 
@@ -435,6 +461,12 @@ for coluna in colunas_necessarias:
 df["Classificacao_Exibicao"] = (
     df["Classificacao"].apply(classificar_registro)
 )
+
+if QUANTIDADE_LOCALIZACAO_INVALIDA:
+    st.caption(
+        f"Qualidade cadastral: {QUANTIDADE_LOCALIZACAO_INVALIDA} registros sem UF/município válido "
+        "foram sinalizados como erro. Os anúncios originais permanecem disponíveis pelos links."
+    )
 
 df["Categoria_Modalidade"] = (
     df["Modalidade"].apply(classificar_modalidade)
