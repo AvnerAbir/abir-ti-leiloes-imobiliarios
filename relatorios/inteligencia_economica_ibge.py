@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+import time
 import requests
 
 URL_LOCALIDADES = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios"
@@ -12,6 +13,35 @@ URL_LOCALIDADES = "https://servicodados.ibge.gov.br/api/v1/localidades/municipio
 URL_AGREGADOS = "https://servicodados.ibge.gov.br/api/v3/agregados"
 URL_INDICADORES = "https://servicodados.ibge.gov.br/api/v1/pesquisas"
 HEADERS = {"Accept": "application/json", "User-Agent": "ABIR-TI/1.0"}
+
+# Cache em memória por 30 dias. Só resultados válidos são armazenados:
+# falhas de rede e respostas vazias podem ser tentadas novamente.
+CACHE_TTL_SEGUNDOS = 30 * 24 * 60 * 60
+_CACHE_IBGE = {}
+
+
+def _cache_obter(chave, cache_local=None):
+    agora = time.time()
+    item = _CACHE_IBGE.get(chave)
+    if item:
+        if agora - item["consultado_em"] < CACHE_TTL_SEGUNDOS:
+            return item["valor"]
+        _CACHE_IBGE.pop(chave, None)
+    if cache_local is not None and chave in cache_local:
+        valor = cache_local[chave]
+        if valor is not None:
+            _CACHE_IBGE[chave] = {"consultado_em": agora, "valor": valor}
+            return valor
+    return None
+
+
+def _cache_salvar(chave, valor, cache_local=None):
+    if valor is None:
+        return
+    _CACHE_IBGE[chave] = {"consultado_em": time.time(), "valor": valor}
+    if cache_local is not None:
+        cache_local[chave] = valor
+
 
 
 def normalizar(valor):
@@ -37,8 +67,9 @@ def obter_uf(estado):
 
 def localizar_municipio(municipio, uf, cache):
     chave = f"ibge_municipio:{normalizar(municipio)}:{uf}"
-    if chave in cache:
-        return cache[chave]
+    valor_cache = _cache_obter(chave, cache)
+    if valor_cache is not None:
+        return valor_cache
     resposta = requests.get(
         URL_LOCALIDADES, params={"nome": municipio},
         headers=HEADERS, timeout=(5, 20)
@@ -51,9 +82,9 @@ def localizar_municipio(municipio, uf, cache):
             imediata = item.get("regiao-imediata") or {}
             uf_item = (imediata.get("regiao-intermediaria") or {}).get("UF", {}).get("sigla")
         if normalizar(item.get("nome")) == normalizar(municipio) and uf_item == uf:
-            cache[chave] = str(item["id"])
-            return cache[chave]
-    cache[chave] = None
+            codigo = str(item["id"])
+            _cache_salvar(chave, codigo, cache)
+            return codigo
     return None
 
 
@@ -71,8 +102,9 @@ def _numero_ibge(valor):
 def buscar_pib(codigo, cache):
     """Consulta o PIB municipal na tabela 5938, variável 37 (mil reais)."""
     chave = f"ibge_pib_municipal:{codigo}"
-    if chave in cache:
-        return cache[chave]
+    valor_cache = _cache_obter(chave, cache)
+    if valor_cache is not None:
+        return valor_cache
 
     url = f"{URL_AGREGADOS}/5938/periodos/-1/variaveis/37"
     resposta = requests.get(
@@ -100,15 +132,16 @@ def buscar_pib(codigo, cache):
         resultado = {"ano": ano, "pib_mil_reais": valor}
         break
 
-    cache[chave] = resultado
+    _cache_salvar(chave, resultado, cache)
     return resultado
 
 
 def buscar_pib_per_capita(codigo, cache):
     """Consulta o indicador IBGE 47001 pelo código municipal de sete dígitos."""
     chave = f"ibge_pib_per_capita:{codigo}"
-    if chave in cache:
-        return cache[chave]
+    valor_cache = _cache_obter(chave, cache)
+    if valor_cache is not None:
+        return valor_cache
 
     # A rota de resultados por indicador usa o código municipal completo
     # de sete dígitos retornado pela API Localidades (ex.: 2910800).
@@ -148,11 +181,8 @@ def buscar_pib_per_capita(codigo, cache):
         if resultado:
             break
 
-    cache[chave] = resultado
-    return resultado
-
-
-def formatar_numero(valor, casas=2):
+    _cache_salvar(chave, resultado, cache)
+    return resultado(valor, casas=2):
     return f"{valor:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
