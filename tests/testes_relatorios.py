@@ -8,7 +8,8 @@ import pytest
 
 from relatorios import inteligencia_economica_ibge as ibge
 from relatorios import gerador_relatorio_html as html
-from relatorios import publicador_html_github as publicador\nfrom relatorios import inteligencia_criminalidade as criminalidade
+from relatorios import publicador_html_github as publicador
+from relatorios import inteligencia_criminalidade as criminalidade
 
 
 def sample_df():
@@ -137,7 +138,10 @@ def test_html_generation_escapes_content_and_deduplicates_municipal_calls(monkey
     assert "FICHA INDIVIDUALIZADA" in out
     assert "Inteligência econômica municipal" in out
     assert "QR Code do anúncio" in out
-    assert "Imóvel 001 — código TESTE-001" in out\n    assert "Panorama de violência letal" in out\n    assert "Médio" in out and "12,5" in out\n    assert "não é classificação oficial" in out
+    assert "Imóvel 001 — código TESTE-001" in out
+    assert "Panorama de violência letal" in out
+    assert "Médio" in out and "12,5" in out
+    assert "não é classificação oficial" in out
 
 
 def test_html_handles_empty_dataframe(monkeypatch):
@@ -153,7 +157,7 @@ def test_word_docx_generation_without_geocoding(monkeypatch):
     monkeypatch.setattr(word, "adicionar_indicadores_economicos", lambda doc, row, cache: None)
     monkeypatch.setattr(word, "adicionar_indicadores_territoriais", lambda doc, row: None)
     monkeypatch.setattr(word, "adicionar_indicadores_economicos", lambda doc, row, cache: None)
-    monkeypatch.setattr(word, "obter_indicador_criminalidade", lambda municipio, uf: {
+    monkeypatch.setattr(criminalidade, "obter_indicador_criminalidade", lambda municipio, uf: {
         "status": "ok", "classificacao": "Médio", "taxa_por_100_mil": 12.5,
         "homicidios_registrados": 80, "ano": 2024, "data_consulta": "2026-12-02",
         "url_fonte": "https://www.ipea.gov.br/atlasviolencia/"
@@ -167,7 +171,9 @@ def test_word_docx_generation_without_geocoding(monkeypatch):
     assert "TESTE-001" in xml
     assert "TESTE-002" in xml
     assert "Dados do imóvel" in xml
-    assert "Tipo de imóvel" in xml\n    assert "Segurança pública e violência letal" in xml\n    assert "12,5 por 100 mil habitantes" in xml
+    assert "Tipo de imóvel" in xml
+    assert "Segurança pública e violência letal" in xml
+    assert "12,5 por 100 mil habitantes" in xml
 
 
 def test_python_sources_compile():
