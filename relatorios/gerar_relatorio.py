@@ -6,6 +6,8 @@ from docx import Document
 from docx.shared import Cm, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.section import WD_SECTION
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 
 ARQUIVO_ENTRADA = "todos_imoveis_detalhados.csv"
 ARQUIVO_SAIDA = "relatorio_leiloes_judiciais.docx"
@@ -13,6 +15,32 @@ ARQUIVO_SAIDA = "relatorio_leiloes_judiciais.docx"
 
 def valor_ou_ausente(valor):
     return valor.strip() if valor and valor.strip() else "Não informado"
+
+
+def inserir_hyperlink(paragrafo, texto, url):
+    rel_id = paragrafo.part.relate_to(
+        url,
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+        is_external=True
+    )
+    hyperlink = OxmlElement("w:hyperlink")
+    hyperlink.set(qn("r:id"), rel_id)
+
+    run = OxmlElement("w:r")
+    propriedades = OxmlElement("w:rPr")
+    cor = OxmlElement("w:color")
+    cor.set(qn("w:val"), "0563C1")
+    propriedades.append(cor)
+    sublinhado = OxmlElement("w:u")
+    sublinhado.set(qn("w:val"), "single")
+    propriedades.append(sublinhado)
+    run.append(propriedades)
+
+    texto_run = OxmlElement("w:t")
+    texto_run.text = texto
+    run.append(texto_run)
+    hyperlink.append(run)
+    paragrafo._p.append(hyperlink)
 
 
 def executar():
@@ -142,8 +170,16 @@ def executar():
 
         documento.add_heading("Consulta do anúncio", level=2)
 
-        link = valor_ou_ausente(imovel.get("Link", ""))
-        documento.add_paragraph(link)
+        link = (imovel.get("Link", "") or "").strip()
+        paragrafo_link = documento.add_paragraph()
+        if link.startswith(("http://", "https://")):
+            inserir_hyperlink(
+                paragrafo_link,
+                "Clique aqui para acessar o anúncio do imóvel",
+                link
+            )
+        else:
+            paragrafo_link.add_run(valor_ou_ausente(link))
 
         if imovel.get("Erro", "").strip():
             observacao = documento.add_paragraph()
