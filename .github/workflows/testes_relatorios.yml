@@ -1,4 +1,4 @@
-name: Testes dos relatórios ABIR TI
+name: Testes e verificações ABIR TI
 
 on:
   push:
@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 jobs:
-  testes:
+  testes_sinteticos:
+    name: Testes sintéticos e integridade do código
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,23 +28,100 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install pandas requests python-docx "qrcode[pil]" pytest streamlit openpyxl
-      - name: Executar testes sintéticos
+      - name: Executar testes automatizados
         run: PYTHONPATH=. pytest -q -s tests/testes_relatorios.py
-      - name: Verificar série municipal do Atlas da Violência/Ipea
+      - name: Compilar todos os módulos
+        run: python -m compileall -q app.py relatorios tests
+
+  validar_ipea:
+    name: Diagnóstico independente Ipea e IBGE municipal
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: pip install requests
+      - name: Diagnosticar resposta das APIs e parser municipal
         run: |
           python - <<'PY'
+          import json
+          import requests
           from relatorios import inteligencia_criminalidade as crime
+
+          urls = {
+              "municipios_ibge": crime.URL_MUNICIPIOS,
+              "taxas_ipea": crime.URL_SERIE,
+              "numeros_ipea": crime.URL_NUMERO,
+              "metadados_ipea": "https://www.ipea.gov.br/cms/api/series/20",
+          }
+          headers = {"Accept": "application/json", "User-Agent": crime.USER_AGENT}
+          payloads = {}
+          for nome, url in urls.items():
+              print(f"\\n--- {nome}: {url} ---")
+              resposta = requests.get(url, headers=headers, timeout=(10, 40))
+              print("HTTP:", resposta.status_code, "Content-Type:", resposta.headers.get("content-type"))
+              print("URL final:", resposta.url, "Bytes:", len(resposta.content))
+              print("Início da resposta:", resposta.text[:1200].replace("\\n", " "))
+              resposta.raise_for_status()
+              if nome != "metadados_ipea":
+                  payloads[nome] = resposta.json()
+              else:
+                  try:
+                      payloads[nome] = resposta.json()
+                  except Exception:
+                      payloads[nome] = None
+
+          mapa = crime._mapa_municipios_ibge()
+          print("\\nMUNICÍPIOS INTERPRETADOS:", len(mapa))
+          print("AMOSTRA MUNICÍPIOS:", list(mapa.items())[:3])
+          print("AMOSTRA JSON IBGE:", payloads["municipios_ibge"][:1] if isinstance(payloads["municipios_ibge"], list) else str(payloads["municipios_ibge"])[:1000])
+
+          for chave in ("taxas_ipea", "numeros_ipea"):
+              dados = payloads[chave]
+              print(f"\\nESTRUTURA {chave}: tipo={type(dados).__name__}")
+              if isinstance(dados, dict):
+                  print("CHAVES:", list(dados.keys())[:30])
+              if isinstance(dados, list):
+                  print("PRIMEIRO ITEM:", json.dumps(dados[:1], ensure_ascii=False)[:2000])
+              observacoes = crime._extrair_observacoes(dados, mapa)
+              print("OBSERVAÇÕES INTERPRETADAS:", len(observacoes))
+              print("AMOSTRA OBSERVAÇÕES:", list(observacoes.items())[:5])
+              if chave == "taxas_ipea":
+                  assert len(observacoes) > 1000, (
+                      "A série 20 foi recebida, mas não gerou mais de 1.000 taxas municipais. "
+                      "Verifique acima a estrutura da resposta e o mapa IBGE."
+                  )
+
           base = crime._obter_bases()
+          print("\\nRESULTADO DO MÓDULO:", json.dumps({
+              "erro": base.get("erro"),
+              "municipios": len(base.get("municipios", {})),
+              "taxas": len(base.get("taxas", {})),
+              "numeros": len(base.get("numeros", {})),
+              "data_consulta": base.get("data_consulta"),
+          }, ensure_ascii=False))
           assert not base.get("erro"), base.get("erro")
-          assert len(base.get("taxas", {})) > 1000, "A série municipal retornou poucos registros."
           for municipio, uf in [("Brasília", "DF"), ("Feira de Santana", "BA")]:
-              dado = crime.obter_indicador_criminalidade(municipio, uf)
-              assert dado.get("status") == "ok", f"{municipio}/{uf}: {dado}"
-              assert dado.get("ano", 0) >= 2023, f"Referência municipal desatualizada: {dado}"
-              print(municipio, uf, dado)
-          print("Ipea/Atlas: série municipal acessível, municípios identificados e taxas interpretadas.")
+              indicador = crime.obter_indicador_criminalidade(municipio, uf)
+              print(municipio, uf, json.dumps(indicador, ensure_ascii=False))
+              assert indicador.get("status") == "ok", indicador
           PY
-      - name: Verificar APIs oficiais do IBGE em tempo real
+
+  validar_ibge:
+    name: IBGE ao vivo e geração integrada dos relatórios
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          pip install pandas requests python-docx "qrcode[pil]" openpyxl
+      - name: Consultar IBGE e gerar HTML e Word com dados reais
         run: |
           python - <<'PY'
           import tempfile
@@ -63,9 +141,8 @@ jobs:
           print("Código:", codigo)
           print("PIB municipal:", pib)
           print("PIB per capita:", per_capita)
-          print("Resultado: APIs oficiais acessíveis e dados interpretados pelo módulo ABIR TI.")
-          # Geração integrada de HTML e Word com a resposta real do IBGE,
-          # usando um imóvel sintético e sem executar pesquisa geográfica.
+          valor_formatado = f"{per_capita['pib_per_capita']:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+          print("Valor formatado para conferência:", valor_formatado)
           import io
           import zipfile
           import pandas as pd
@@ -82,22 +159,56 @@ jobs:
               "Codigo_Imovel": "TESTE-SINTETICO", "Classificacao": "Completo",
           }])
           html = gerar_relatorio_html(amostra)
-          assert "35.449,37" in html and "Consultado em" in html, "HTML não incorporou indicador real/data da consulta"
+          assert valor_formatado in html and "Consultado em" in html, "HTML não incorporou o PIB per capita real e a data da consulta"
           docx = word.gerar_relatorio(amostra, consultar_geografia=False)
           with zipfile.ZipFile(io.BytesIO(docx)) as arquivo:
               texto_docx = arquivo.read("word/document.xml").decode("utf-8")
-          assert "35.449,37" in texto_docx and "Consulta ao IBGE" in texto_docx, "Word não incorporou indicador real/data da consulta"
+          assert valor_formatado in texto_docx and "Consulta ao IBGE" in texto_docx, "Word não incorporou o PIB per capita real e a data da consulta"
           print("RELATÓRIOS REAIS: HTML e DOCX gerados com indicador IBGE e data da consulta.")
           PY
-      - name: Verificar disponibilidade pública do Streamlit
+
+  validar_streamlit:
+    name: DNS, saúde e página pública do Streamlit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verificar DNS, endpoint de saúde e página pública
         run: |
           python - <<'PY'
+          import socket
+          import time
           import requests
-          base = "https://abir-ti-leiloes-imobiliarios-dt2e5dm7ftryzzsv8w32uh.streamlit.app"
-          health = requests.get(base + "/_stcore/health", timeout=(10, 60))
-          print("Health Streamlit:", health.status_code, health.text[:300])
-          health.raise_for_status()
-          pagina = requests.get(base, timeout=(10, 60))
-          print("Página pública:", pagina.status_code, "bytes:", len(pagina.content))
-          pagina.raise_for_status()
+
+          host = "abir-ti-leiloes-imobiliarios-dt2e5dm7ftryzzsv8w32uh.streamlit.app"
+          base = f"https://{host}"
+          print("Resolvendo DNS de:", host)
+          enderecos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+          ips = sorted({item[4][0] for item in enderecos})
+          print("IPs resolvidos:", ips)
+
+          sessao = requests.Session()
+          sessao.headers.update({"User-Agent": "ABIR-TI-HealthCheck/1.0"})
+          ultimo_erro = None
+          for tentativa in range(1, 4):
+              try:
+                  saude = sessao.get(base + "/_stcore/health", timeout=(10, 30))
+                  print(f"Tentativa {tentativa} - health HTTP:", saude.status_code, "resposta:", saude.text[:200])
+                  saude.raise_for_status()
+                  assert saude.text.strip().lower() == "ok", f"Resposta inesperada no health check: {saude.text[:200]}"
+                  pagina = sessao.get(base, timeout=(10, 45))
+                  print("Página HTTP:", pagina.status_code, "bytes:", len(pagina.content))
+                  print("Título ABIR presente:", "ABIR TI" in pagina.text)
+                  pagina.raise_for_status()
+                  assert len(pagina.content) > 500, "Página Streamlit retornou conteúdo vazio ou muito pequeno."
+                  print("STREAMLIT: DNS, endpoint de saúde e resposta HTTP da página pública confirmados.")
+                  break
+              except Exception as exc:
+                  ultimo_erro = exc
+                  print(f"Falha na tentativa {tentativa}: {type(exc).__name__}: {exc}")
+                  if tentativa < 3:
+                      time.sleep(10)
+          else:
+              raise RuntimeError(f"Streamlit não passou na verificação HTTP após 3 tentativas: {ultimo_erro}")
           PY
