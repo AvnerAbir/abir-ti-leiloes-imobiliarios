@@ -257,6 +257,8 @@ def gerar_relatorio_html(df):
             '<h4>🏛️ Inteligência econômica municipal</h4>' + cartao_economico
             + '<h4>🏠 Dados do imóvel</h4>'
             '<table class="details"><tbody>' + linhas_dados + '</tbody></table>'
+            '<h4>🌎 Realidade geográfica do entorno</h4>'
+            '<p class="muted">Esta versão HTML oferece consulta cartográfica pelo endereço. A pesquisa automática de equipamentos e distâncias no entorno é realizada no relatório Word, quando solicitada e quando há localização cartográfica suficiente.</p>'
             '<div class="links">' + link_html + '<span> · </span>' + map_html + '</div>'
             + qr_html
             + '</div></article>'
