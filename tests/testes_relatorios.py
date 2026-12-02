@@ -1,0 +1,133 @@
+import io
+import re
+import zipfile
+from unittest.mock import Mock
+
+import pandas as pd
+import pytest
+
+from relatorios import inteligencia_economica_ibge as ibge
+from relatorios import gerador_relatorio_html as html
+
+
+def sample_df():
+    return pd.DataFrame([
+        {
+            "Estado": "BA", "Municipio": "Feira de Santana",
+            "Tipo_Imovel": "Apartamento", "Site_Origem": "Portal Fictício",
+            "Modalidade": "Judicial", "Bairro": "Centro",
+            "Endereco": "Rua de Teste, 123", "Valor_Avaliacao": "R$ 300.000,00",
+            "Valor_Primeira_Praca": "R$ 200.000,00",
+            "Valor_Segunda_Praca": "R$ 150.000,00",
+            "Lance_Inicial": "R$ 180.000,00",
+            "Link": "https://example.invalid/lote/1",
+            "Codigo_Imovel": "TESTE-001", "Classificacao": "Completo",
+        },
+        {
+            "Estado": "BA", "Municipio": "Feira de Santana",
+            "Tipo_Imovel": "Casa", "Site_Origem": "Portal Fictício",
+            "Modalidade": "Extrajudicial", "Bairro": "Bairro Inventado",
+            "Endereco": "", "Valor_Avaliacao": "250000",
+            "Valor_Primeira_Praca": "", "Valor_Segunda_Praca": "",
+            "Lance_Inicial": "0", "Link": "javascript:alert(1)",
+            "Codigo_Imovel": "TESTE-002", "Classificacao": "Parcial",
+        },
+    ])
+
+
+def test_normalizar_and_uf():
+    assert ibge.normalizar("  Feira   de SANTANA ") == "feira de santana"
+    assert ibge.obter_uf("Bahia") == "BA"
+    assert ibge.obter_uf("BA") == "BA"
+
+
+def test_localizar_municipio_uses_seven_digit_ibge_code(monkeypatch):
+    response = Mock()
+    response.raise_for_status.return_value = None
+    response.json.return_value = [{
+        "id": 2910800,
+        "nome": "Feira de Santana",
+        "microrregiao": {"mesorregiao": {"UF": {"sigla": "BA"}}}
+    }]
+    get = Mock(return_value=response)
+    monkeypatch.setattr(ibge.requests, "get", get)
+    cache = {}
+    assert ibge.localizar_municipio("Feira de Santana", "BA", cache) == "2910800"
+    assert ibge.localizar_municipio("Feira de Santana", "BA", cache) == "2910800"
+    assert get.call_count == 1
+
+
+def test_pib_sidra_parses_value_and_year(monkeypatch):
+    response = Mock()
+    response.raise_for_status.return_value = None
+    response.json.return_value = [
+        {"NC": "Nível territorial", "V": "Valor"},
+        {"D3N": "2023", "V": "1234567,8"}
+    ]
+    monkeypatch.setattr(ibge.requests, "get", Mock(return_value=response))
+    result = ibge.buscar_pib("2910800", {})
+    assert result == {"ano": "2023", "pib_mil_reais": 1234567.8}
+
+
+def test_indicator_endpoint_and_seven_digit_code(monkeypatch):
+    response = Mock()
+    response.raise_for_status.return_value = None
+    response.json.return_value = [{
+        "id": "47001",
+        "res": [{
+            "localidade": "2910800",
+            "res": {"2023": "35000.50", "2022": "32000.00"}
+        }]
+    }]
+    get = Mock(return_value=response)
+    monkeypatch.setattr(ibge.requests, "get", get)
+    result = ibge.buscar_pib_per_capita("2910800", {})
+    assert result == {"ano": "2023", "pib_per_capita": 35000.5}
+    assert "/47001/resultados/2910800" in get.call_args.args[0]
+
+
+def test_html_generation_escapes_content_and_deduplicates_municipal_calls(monkeypatch):
+    calls = {"localizar": 0, "pib": 0, "pc": 0}
+    monkeypatch.setattr(ibge, "localizar_municipio",
+                        lambda municipio, uf, cache: calls.__setitem__("localizar", calls["localizar"] + 1) or "2910800")
+    monkeypatch.setattr(ibge, "buscar_pib",
+                        lambda codigo, cache: calls.__setitem__("pib", calls["pib"] + 1) or {"ano": "2023", "pib_mil_reais": 1000000})
+    monkeypatch.setattr(ibge, "buscar_pib_per_capita",
+                        lambda codigo, cache: calls.__setitem__("pc", calls["pc"] + 1) or {"ano": "2023", "pib_per_capita": 25000})
+    out = html.gerar_relatorio_html(sample_df())
+    assert out.lower().startswith("<!doctype html>")
+    assert out.count('class="property"') == 2
+    assert out.count("econ-card") == 1
+    assert calls == {"localizar": 1, "pib": 1, "pc": 1}
+    assert "javascript:alert(1)" not in out
+    assert "TESTE-001" in out and "TESTE-002" in out
+    assert "R$ 300.000,00" in out
+    assert "Bairro Inventado" in out
+
+
+def test_html_handles_empty_dataframe(monkeypatch):
+    empty = pd.DataFrame(columns=["Estado", "Municipio", "Valor_Avaliacao", "Link"])
+    out = html.gerar_relatorio_html(empty)
+    assert "<!doctype html>" in out[:100].lower()
+    assert "Imóveis selecionados" in out
+
+
+def test_word_docx_generation_without_geocoding():
+    from relatorios.gerador_relatorio_abir import gerar_relatorio
+    payload = gerar_relatorio(sample_df(), consultar_geografia=False)
+    assert isinstance(payload, bytes) and len(payload) > 1000
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        assert archive.testzip() is None
+        xml = archive.read("word/document.xml").decode("utf-8")
+    assert "RELATÓRIO DE INTELIGÊNCIA IMOBILIÁRIA" in xml
+    assert "TESTE-001" in xml
+    assert "TESTE-002" in xml
+
+
+def test_python_sources_compile():
+    import pathlib
+    for path in [pathlib.Path("app.py"), pathlib.Path("relatorios/gerador_relatorio_html.py"),
+                 pathlib.Path("relatorios/gerador_relatorio_abir.py"),
+                 pathlib.Path("relatorios/inteligencia_economica_ibge.py"),
+                 pathlib.Path("relatorios/inteligencia_territorial.py")]:
+        compile(path.read_text(encoding="utf-8-sig"), str(path), "exec")
