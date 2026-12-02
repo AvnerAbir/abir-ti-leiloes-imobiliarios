@@ -250,7 +250,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:35px}
 <div class="stamp">Gerado em """ + generated + """ · Imóveis incluídos: """ + str(total) + """</div></header>
 <nav><h2>Navegação</h2>
 <a href="#resumo">1. Sumário executivo</a><a href="#financeiro">2. Inteligência financeira</a>
-<a href="#economia">3. Inteligência econômica</a><a href="#distribuicao">4. Distribuição territorial</a><a href="#fontes">5. Fontes consultadas</a><a href="#dossies">6. Dossiês individuais</a></nav>
+<a href="#economia">3. Inteligência econômica</a><a href="#distribuicao">4. Distribuição territorial</a><a href="#fontes">5. Portais de origem</a><a href="#dossies">6. Dossiês individuais</a></nav>
 <section class="section" id="resumo"><h2>1. Sumário executivo</h2><div class="kpis">
 <div class="kpi"><small>Imóveis selecionados</small><strong>""" + str(total) + """</strong></div>
 <div class="kpi"><small>Com avaliação numérica</small><strong>""" + str(len(avaliados)) + """</strong></div>
