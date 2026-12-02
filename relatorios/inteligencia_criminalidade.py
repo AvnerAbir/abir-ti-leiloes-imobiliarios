@@ -23,7 +23,7 @@ URL_MUNICIPIOS = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios
 PASTA_CACHE = Path(__file__).resolve().parent / "cache_criminalidade"
 ARQUIVO_CACHE = PASTA_CACHE / "ipea_atlas_municipios.json"
 USER_AGENT = "ABIR-TI-Relatorios/1.0"
-TIMEOUT = (5, 20)
+TIMEOUT = (5, 20)\nCACHE_TTL_DIAS = 90
 
 
 def _normalizar(valor):
@@ -88,7 +88,7 @@ def _mapa_municipios_ibge():
 def _extrair_observacoes(payload, mapa_ibge):
     """Converte os formatos mais comuns da API em {id_ibge: {ano, taxa, ...}}."""
     saida = {}
-    chaves_id = ("regiao_id", "municipio_id", "id_municipio", "codigo_ibge", "ibge_id", "id")
+    chaves_id = ("regiao_id", "municipio_id", "id_municipio", "codigo_ibge", "ibge_id", "localidade_id", "id_localidade", "territorio_id", "id")
     chaves_ano = ("ano", "year", "periodo", "period")
     chaves_valor = ("valor", "value", "valor_serie", "dados", "taxa")
     for item in _percorrer(payload):
