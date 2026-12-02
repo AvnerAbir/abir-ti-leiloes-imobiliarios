@@ -327,9 +327,9 @@ def gerar_relatorio_html(df):
                 "<p class='crime-source'>Sem taxa municipal de homicídios válida: nenhuma classificação foi atribuída.</p>"
                 + linhas_sinesp + "</article>"
             )
-        taxa = dado.get("taxa_por_100_mil")
+        taxa = _num(dado.get("taxa_por_100_mil"))
         taxa_txt = f"{taxa:.1f}".replace(".", ",") if taxa is not None else "N/D"
-        quantidade = dado.get("homicidios_registrados")
+        quantidade = _num(dado.get("homicidios_registrados"))
         quantidade_txt = str(int(quantidade)) if quantidade is not None else "N/D"
         classe = dado.get("classificacao", "Indisponível")
         classe_css = {"Baixo": "baixo", "Médio": "medio", "Alto": "alto"}.get(classe, "na")
@@ -341,8 +341,10 @@ def gerar_relatorio_html(df):
             for item in registros:
                 ocorr = item.get("total_ocorrencias")
                 vit = item.get("total_vitimas")
-                ocorr_txt = "não informado" if ocorr is None else f"{float(ocorr):,.0f}".replace(",", ".")
-                vit_txt = "não informado" if vit is None else f"{float(vit):,.0f}".replace(",", ".")
+                valor_ocorr = _num(ocorr)
+                valor_vit = _num(vit)
+                ocorr_txt = "não informado" if valor_ocorr is None else f"{valor_ocorr:,.0f}".replace(",", ".")
+                vit_txt = "não informado" if valor_vit is None else f"{valor_vit:,.0f}".replace(",", ".")
                 linhas_sinesp += "<li>" + _e(item.get("periodo")) + " — " + _e(item.get("evento")) + ": " + ocorr_txt + " ocorrências; " + vit_txt + " vítimas</li>"
             linhas_sinesp += "</ul></div>"
         return (
@@ -381,16 +383,16 @@ def gerar_relatorio_html(df):
         map_url = "https://www.google.com/maps/search/?api=1&query=" + quote_plus(endereco)
         link = _txt(row.get("Link"))
         link_html = (
-            '<a class="action" href="' + _e(link) + '">🔗 Abrir anúncio original</a>'
+            '<a class="action" href="' + _e(link) + '" target="_blank" rel="noopener noreferrer">🔗 Abrir anúncio original</a>'
             if link.startswith(("https://", "http://")) else
             '<span class="muted">Link do anúncio não informado na base</span>'
         )
         link_visivel = (
-            '<p class="url-visible"><b>Endereço direto:</b><br><a href="' + _e(link)
+            '<p class="url-visible"><b>Endereço direto:</b><br><a target="_blank" rel="noopener noreferrer" href="' + _e(link)
             + '">' + _e(link) + '</a></p>'
             if link.startswith(("https://", "http://")) else ""
         )
-        map_html = '<a href="' + _e(map_url) + '">📍 Consultar localização no mapa</a>'
+        map_html = '<a target="_blank" rel="noopener noreferrer" href="' + _e(map_url) + '">📍 Consultar localização no mapa</a>'
         campos = [
             ("🏠 Tipo de imóvel", row.get("Tipo_Imovel")),
             ("📍 Município / UF", municipio + "/" + estado),
