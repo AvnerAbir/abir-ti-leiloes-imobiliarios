@@ -412,19 +412,73 @@ def _adicionar_link_e_qrcode(doc, url):
 
 
 
+def _pintar_celula(celula, cor):
+    propriedades = celula._tc.get_or_add_tcPr()
+    sombreado = OxmlElement("w:shd")
+    sombreado.set(qn("w:fill"), cor)
+    propriedades.append(sombreado)
+
+
+def _formatar_tabela(tabela, larguras=None):
+    tabela.style = "Table Grid"
+    tabela.autofit = True
+    for linha in tabela.rows:
+        for indice, celula in enumerate(linha.cells):
+            celula.vertical_alignment = 1
+            if larguras and indice < len(larguras):
+                celula.width = Cm(larguras[indice])
+
+
+def _adicionar_tabela_imovel(doc, row):
+    campos = [
+        ("🏠 Tipo de imóvel", _texto(row.get("Tipo_Imovel"))),
+        ("📍 Localização", f"{_texto(row.get('Bairro'))} — {_texto(row.get('Municipio'))}/{_texto(row.get('Estado'))}"),
+        ("🧭 Endereço", _texto(row.get("Endereco"))),
+        ("🏢 Portal / modalidade", f"{_texto(row.get('Site_Origem'))} / {_texto(row.get('Modalidade'))}"),
+        ("💰 Avaliação", _moeda(row.get("Valor_Avaliacao"))),
+        ("🔨 1ª praça", _moeda(row.get("Valor_Primeira_Praca"))),
+        ("📅 Data da 1ª praça", _texto(row.get("Data_Primeira_Praca"))),
+        ("🔨 2ª praça", _moeda(row.get("Valor_Segunda_Praca"))),
+        ("📅 Data da 2ª praça", _texto(row.get("Data_Segunda_Praca"))),
+        ("💵 Lance inicial", _moeda(row.get("Lance_Inicial"))),
+        ("📅 Data do lance", _texto(row.get("Data_Lance_Inicial"))),
+        ("📐 Área do terreno", _texto(row.get("Area_Terreno"))),
+        ("📏 Área construída", _texto(row.get("Area_Construida"))),
+        ("🔑 Ocupação", _texto(row.get("Ocupacao"))),
+        ("📄 Matrícula", _texto(row.get("Matricula"))),
+        ("⚖️ Processo", _texto(row.get("Processo"))),
+        ("🆔 Código do imóvel", _texto(row.get("Codigo_Imovel"))),
+    ]
+    tabela = doc.add_table(rows=0, cols=2)
+    _formatar_tabela(tabela, [5.0, 12.0])
+    for rotulo, valor in campos:
+        celulas = tabela.add_row().cells
+        celulas[0].text = rotulo
+        celulas[1].text = valor
+        _pintar_celula(celulas[0], "EAF0F5")
+        for run in celulas[0].paragraphs[0].runs:
+            run.bold = True
+            run.font.color.rgb = RGBColor(20, 43, 70)
+    return tabela
+
+
 def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int | None = None) -> bytes:
-    """Gera relatório DOCX a partir das linhas filtradas no painel."""
+    """Gera relatório DOCX com fichas visuais, tabelas e referências rastreáveis."""
     registros = df.fillna("").to_dict(orient="records")
     doc = Document()
     sec = doc.sections[0]
-    sec.top_margin, sec.bottom_margin = Cm(1.8), Cm(1.8)
-    sec.left_margin, sec.right_margin = Cm(2), Cm(2)
+    sec.top_margin, sec.bottom_margin = Cm(1.6), Cm(1.6)
+    sec.left_margin, sec.right_margin = Cm(1.7), Cm(1.7)
     normal = doc.styles["Normal"]
     normal.font.name, normal.font.size = "Arial", Pt(9)
+    normal.font.color.rgb = RGBColor(38, 55, 70)
 
     titulo = doc.add_heading("RELATÓRIO DE INTELIGÊNCIA IMOBILIÁRIA — ABIR TI", 0)
     titulo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p = doc.add_paragraph(f"Gerado em {datetime.now().strftime('%d/%m/%Y às %H:%M')} | Imóveis incluídos: {len(registros)}")
+    titulo.runs[0].font.color.rgb = RGBColor(20, 43, 70)
+    p = doc.add_paragraph(
+        f"Gerado em {datetime.now().strftime('%d/%m/%Y às %H:%M')} | Imóveis incluídos: {len(registros)}"
+    )
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
     doc.add_heading("1. Análise financeira consolidada", level=1)
@@ -434,151 +488,192 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         lance = _numero(row.get("Lance_Inicial"))
         p1 = _numero(row.get("Valor_Primeira_Praca"))
         p2 = _numero(row.get("Valor_Segunda_Praca"))
-        referencia = lance if lance is not None else (p1 if p1 is not None else p2)
+        referencia = lance if lance is not None and lance > 0 else (
+            p1 if p1 is not None and p1 > 0 else p2
+        )
         if referencia is not None:
             ofertas.append(referencia)
         if av is not None and av > 0:
             avaliacoes.append(av)
             if referencia is not None:
                 descontos.append((av - referencia) / av * 100)
-    doc.add_paragraph(f"Imóveis analisados: {len(registros)}")
-    doc.add_paragraph(f"Imóveis com avaliação numérica: {len(avaliacoes)}")
-    doc.add_paragraph(f"Imóveis com preço de referência numérico: {len(ofertas)}")
-    doc.add_paragraph(f"Imóveis com avaliação e preço de referência comparáveis: {len(descontos)}")
-    if descontos:
-        doc.add_paragraph(f"Deságio médio indicativo sobre avaliação: {sum(descontos)/len(descontos):.2f}%")
-        doc.add_paragraph(f"Deságio mediano indicativo sobre avaliação: {sorted(descontos)[len(descontos)//2]:.2f}%")
-    else:
-        doc.add_paragraph("Deságio sobre avaliação: não calculável porque a base não contém valores numéricos de avaliação para os imóveis selecionados.")
 
-    # Comparação entre as praças, que não deve ser confundida com desconto
-    # sobre valor de mercado: mede apenas a redução prevista entre etapas.
-    valores_primeira = [_numero(row.get("Valor_Primeira_Praca")) for row in registros]
-    valores_segunda = [_numero(row.get("Valor_Segunda_Praca")) for row in registros]
-    pares_pracas = [
-        (a, b) for a, b in zip(valores_primeira, valores_segunda)
-        if a is not None and b is not None and a > 0
+    resumo = doc.add_table(rows=0, cols=2)
+    _formatar_tabela(resumo, [8.0, 9.0])
+    indicadores = [
+        ("🏘️ Imóveis analisados", str(len(registros))),
+        ("📊 Com avaliação numérica", str(len(avaliacoes))),
+        ("💲 Com preço de referência", str(len(ofertas))),
+        ("📉 Com valores comparáveis", str(len(descontos))),
+        ("📉 Deságio médio indicativo", f"{sum(descontos)/len(descontos):.2f}%" if descontos else "Não calculável"),
     ]
-    doc.add_paragraph(f"Imóveis com valores de 1ª e 2ª praça disponíveis: {len(pares_pracas)}")
-    if pares_pracas:
-        total_primeira = sum(a for a, _ in pares_pracas)
-        total_segunda = sum(b for _, b in pares_pracas)
-        reducoes = [(a - b) / a * 100 for a, b in pares_pracas]
-        doc.add_paragraph(f"Soma dos valores de 1ª praça: {_moeda(total_primeira)}")
-        doc.add_paragraph(f"Soma dos valores de 2ª praça: {_moeda(total_segunda)}")
-        doc.add_paragraph(f"Redução média anunciada da 1ª para a 2ª praça: {sum(reducoes)/len(reducoes):.2f}%")
-        doc.add_paragraph("A comparação acima representa somente a diferença entre os valores publicados para as praças. Não é avaliação independente, deságio sobre valor de mercado nem garantia de venda pelo preço indicado.")
-    else:
-        doc.add_paragraph("Não há pares numéricos de 1ª e 2ª praça suficientes para comparação.")
+    for rotulo, valor in indicadores:
+        cells = resumo.add_row().cells
+        cells[0].text, cells[1].text = rotulo, valor
+        _pintar_celula(cells[0], "EAF0F5")
+        cells[0].paragraphs[0].runs[0].bold = True
 
-    doc.add_paragraph("Critério do deságio: (avaliação − preço de referência) ÷ avaliação. O preço de referência prioriza lance inicial; na ausência, usa 1ª praça e depois 2ª praça. Conferir edital, matrícula, débitos, ocupação e custos adicionais antes de qualquer decisão.")
+    doc.add_paragraph(
+        "Critério: o preço de referência prioriza lance inicial; na ausência, usa 1ª praça e depois 2ª praça. "
+        "O deságio é uma comparação aritmética com a avaliação informada, não uma avaliação independente."
+    )
+    pares_pracas = [
+        (_numero(row.get("Valor_Primeira_Praca")), _numero(row.get("Valor_Segunda_Praca")))
+        for row in registros
+    ]
+    pares_pracas = [(a, b) for a, b in pares_pracas if a is not None and b is not None and a > 0]
+    if pares_pracas:
+        reducoes = [(a - b) / a * 100 for a, b in pares_pracas]
+        doc.add_paragraph(
+            f"Comparação entre praças: {len(pares_pracas)} imóveis com ambos os valores; "
+            f"redução média publicada de {sum(reducoes)/len(reducoes):.2f}%."
+        )
+        doc.add_paragraph(
+            "A diferença entre 1ª e 2ª praça não representa deságio sobre valor de mercado nem garantia de venda."
+        )
 
     doc.add_heading("2. Fichas individualizadas", level=1)
-    # INTEGRACAO GEOGRAFICA ABIR TI
     correspondencias = {}
     import sqlite3
-    banco_geo = PASTA_PROJETO / 'relatorios' / 'base_geografica.db'
+    banco_geo = PASTA_PROJETO / "relatorios" / "base_geografica.db"
     if banco_geo.exists():
         try:
             with sqlite3.connect(banco_geo) as con:
-                dados_geo = con.execute('SELECT codigo_imovel, municipio, logradouro, nome_via_osm, classificacao FROM correspondencias_vias').fetchall()
+                dados_geo = con.execute(
+                    "SELECT codigo_imovel, municipio, logradouro, nome_via_osm, classificacao FROM correspondencias_vias"
+                ).fetchall()
             correspondencias = {str(x[0]): x[1:] for x in dados_geo}
         except sqlite3.Error as erro:
-            print(f'AVISO: base geografica: {erro}')
+            print(f"AVISO: base geográfica: {erro}")
+
     cache = _cache_ler()
     cache_economico = {}
     for i, row in enumerate(registros, 1):
-        doc.add_heading(f"Imóvel {i:03d} — código {_texto(row.get('Codigo_Imovel'))}", level=2)
+        if i > 1:
+            doc.add_page_break()
+        cabecalho = doc.add_heading(
+            f"Imóvel {i:03d} — código {_texto(row.get('Codigo_Imovel'))}", level=2
+        )
+        cabecalho.runs[0].font.color.rgb = RGBColor(20, 43, 70)
+
         adicionar_indicadores_economicos(doc, row, cache_economico)
         adicionar_indicadores_territoriais(doc, row)
-        # Indicadores municipais de segurança/desastres não são repetidos como se fossem dados do raio local.
-        doc.add_paragraph(f"{_texto(row.get('Tipo_Imovel'))} | {_texto(row.get('Bairro'))} | {_texto(row.get('Municipio'))}/{_texto(row.get('Estado'))}")
-        doc.add_paragraph(f"Endereço: {_texto(row.get('Endereco'))}")
-        if consultar_geografia:
-            codigo_geo = _texto(row.get('Codigo_Imovel'))
-            referencia_geo = correspondencias.get(codigo_geo)
-            estado_geo = _texto(row.get('Estado')).strip().upper()
-            if referencia_geo:
-                municipio_geo, logradouro_geo, via_osm, classificacao_geo = referencia_geo
-                doc.add_paragraph('Referência geográfica: IBGE + OpenStreetMap')
-                doc.add_paragraph(f'Logradouro no cadastro: {logradouro_geo}')
-                doc.add_paragraph(f'Via correspondente no OpenStreetMap: {via_osm}')
-                doc.add_paragraph('Precisão: logradouro identificado; coordenada exata do imóvel não confirmada.')
-            elif estado_geo in ('GO', 'GOIAS', 'GOIÁS'):
-                doc.add_paragraph('Referência geográfica: logradouro não identificado na base consultada.')
-            else:
-                doc.add_paragraph('Sem correspondência histórica na base geográfica; consulte o resultado da pesquisa cartográfica atual abaixo.')
-        doc.add_paragraph(f"Origem/modalidade: {_texto(row.get('Site_Origem'))} / {_texto(row.get('Modalidade'))}")
-        doc.add_paragraph(f"Avaliação: {_moeda(row.get('Valor_Avaliacao'))} | 1ª praça: {_moeda(row.get('Valor_Primeira_Praca'))} | 2ª praça: {_moeda(row.get('Valor_Segunda_Praca'))} | Lance inicial: {_moeda(row.get('Lance_Inicial'))}")
+
+        doc.add_heading("Dados do imóvel", level=3)
+        _adicionar_tabela_imovel(doc, row)
+
         av = _numero(row.get("Valor_Avaliacao"))
-        ref = _numero(row.get("Lance_Inicial")) or _numero(row.get("Valor_Primeira_Praca")) or _numero(row.get("Valor_Segunda_Praca"))
-        if av and av > 0 and ref is not None:
-            doc.add_paragraph(f"Deságio indicativo sobre a avaliação: {(av-ref)/av*100:.2f}%")
-        doc.add_paragraph(f"Ocupação informada na fonte: {_texto(row.get('Ocupacao'))} | Matrícula: {_texto(row.get('Matricula'))}")
-        # O edital não é transcrito no relatório; o anúncio original permanece como referência.
+        ref = _numero(row.get("Lance_Inicial"))
+        if ref is None or ref <= 0:
+            ref = _numero(row.get("Valor_Primeira_Praca"))
+        if ref is None or ref <= 0:
+            ref = _numero(row.get("Valor_Segunda_Praca"))
+        if av is not None and av > 0 and ref is not None:
+            doc.add_paragraph(
+                f"📉 Deságio indicativo sobre a avaliação: {(av-ref)/av*100:.2f}%"
+            )
+
         link = _texto(row.get("Link"))
         if link.startswith(("http://", "https://")):
             _adicionar_link_e_qrcode(doc, link)
         else:
-            doc.add_paragraph("Anúncio: link direto não disponível na base.")
+            doc.add_paragraph("🔗 Link direto do anúncio não disponível na base.")
 
         if consultar_geografia:
             doc.add_heading("Realidade geográfica do entorno", level=3)
-            geo = enriquecer_geografia(row, cache, consultar_geografia and (limite_geografia is None or i <= limite_geografia))
-            doc.add_paragraph(f"Endereço pesquisado: {geo.get('endereco_consultado', '')}")
-            doc.add_paragraph(f"Resultado da localização: {geo.get('status', 'Não consultado')}")
-            doc.add_paragraph("Pesquisa de equipamentos e serviços em entorno próximo, até 5 km do ponto cartográfico identificado. Distâncias aproximadas em linha reta; não equivalem a tempo de deslocamento.")
-            if geo.get('nivel_localizado') == 'bairro':
-                doc.add_paragraph('Atenção: a rua não foi encontrada no cadastro cartográfico. As proximidades abaixo são referências do bairro, não do endereço exato do imóvel.')
-            elif geo.get('nivel_localizado') == 'municipio':
-                doc.add_paragraph('Atenção: a rua e o bairro não foram encontrados. A localização ficou restrita ao município; por isso, não são atribuídas proximidades ao imóvel.')
-            elif geo.get('nivel_localizado') == 'rua':
-                doc.add_paragraph('Atenção: a rua foi identificada, mas o número do imóvel não foi confirmado. As proximidades são referências da via.')
+            geo = enriquecer_geografia(
+                row, cache,
+                limite_geografia is None or i <= limite_geografia
+            )
+            doc.add_paragraph(f"📍 Endereço pesquisado: {geo.get('endereco_consultado', '')}")
+            doc.add_paragraph(f"🧭 Resultado da localização: {geo.get('status', 'Não consultado')}")
+            doc.add_paragraph(
+                "Área de pesquisa: até 5 km do ponto cartográfico identificado. "
+                "Distâncias em linha reta; não equivalem a tempo de deslocamento."
+            )
+            nivel = geo.get("nivel_localizado")
+            if nivel == "bairro":
+                doc.add_paragraph(
+                    "Atenção: a rua não foi encontrada. As proximidades são referências do bairro, não do endereço exato."
+                )
+            elif nivel == "municipio":
+                doc.add_paragraph(
+                    "Atenção: somente o município foi localizado. Não são atribuídas proximidades ao imóvel."
+                )
+            elif nivel == "rua":
+                doc.add_paragraph(
+                    "Atenção: a rua foi identificada, mas o número do imóvel não foi confirmado."
+                )
             if geo.get("mapa"):
                 doc.add_paragraph(f"Referência cartográfica: {geo['mapa']}")
             itens = geo.get("itens", [])
             if itens:
-                doc.add_paragraph("Fonte: OpenStreetMap. Distâncias calculadas em linha reta a partir do ponto geocodificado. A base representa apenas locais cadastrados no OSM; a consulta pode retornar até 1.000 registros e não é um inventário completo.")
+                doc.add_paragraph(
+                    "Fonte: OpenStreetMap. A base representa apenas locais cadastrados e não é inventário completo."
+                )
                 if geo.get("resultado_pode_ser_parcial"):
-                    doc.add_paragraph("ATENÇÃO: o limite de resultados da consulta foi atingido. A listagem pode estar incompleta; não deve ser interpretada como inventário de todos os serviços existentes no raio.")
+                    doc.add_paragraph(
+                        "ATENÇÃO: limite de resultados atingido; a listagem pode estar incompleta."
+                    )
                 grupos = {
-                    "Hospitais e unidades de saúde": {"hospital", "clinic", "doctors", "dentist"},
-                    "Farmácias": {"pharmacy"},
-                    "Shoppings e centros comerciais": {"mall", "department_store"},
-                    "Parques e áreas verdes": {"park", "garden", "nature_reserve", "playground", "sports_centre", "pitch"},
-                    "Escolas e universidades": {"school", "college", "university", "kindergarten"},
-                    "Supermercados e mercados": {"supermarket", "convenience", "marketplace"},
-                    "Transporte público": {"ponto de ônibus", "transporte público", "bus_stop", "bus_station", "station", "halt", "tram_stop", "subway_entrance"},
-                    "Serviços públicos": {"police", "fire_station", "courthouse", "townhall", "post_office"},
+                    "🏥 Saúde": {"hospital", "clinic", "doctors", "dentist"},
+                    "💊 Farmácias": {"pharmacy"},
+                    "🛍️ Comércio": {"mall", "department_store"},
+                    "🌳 Parques e áreas verdes": {"park", "garden", "nature_reserve", "playground", "sports_centre", "pitch"},
+                    "🎓 Escolas e universidades": {"school", "college", "university", "kindergarten"},
+                    "🛒 Supermercados e mercados": {"supermarket", "convenience", "marketplace"},
+                    "🚌 Transporte público": {"ponto de ônibus", "transporte público", "bus_stop", "bus_station", "station", "halt", "tram_stop", "subway_entrance"},
+                    "🏛️ Serviços públicos": {"police", "fire_station", "courthouse", "townhall", "post_office"},
                 }
+                tabela_geo = doc.add_table(rows=1, cols=2)
+                tabela_geo.rows[0].cells[0].text = "Categoria"
+                tabela_geo.rows[0].cells[1].text = "Equipamentos encontrados (até 5 km)"
+                for cell in tabela_geo.rows[0].cells:
+                    _pintar_celula(cell, "142B46")
+                    for run in cell.paragraphs[0].runs:
+                        run.bold = True
+                        run.font.color.rgb = RGBColor(255, 255, 255)
                 for rotulo, tipos in grupos.items():
-                    grupo = [x for x in itens if x["tipo"] in tipos]
+                    grupo = [x for x in itens if x.get("tipo") in tipos]
                     if grupo:
-                        nomes = "; ".join(f"{x['nome']} ({x['distancia_m']} m)" for x in grupo[:5])
-                        _add_bullet(doc, f"{rotulo}: {nomes}.")
+                        nomes = "; ".join(
+                            f"{x.get('nome', 'Serviço')} ({x.get('distancia_m', '?')} m)"
+                            for x in grupo[:5]
+                        )
                     else:
-                        _add_bullet(doc, f"{rotulo}: nenhum equipamento desta categoria foi retornado entre os registros consultados do OpenStreetMap em até 5 km do ponto pesquisado; isso não prova inexistência.")
+                        nomes = "Nenhum registro desta categoria retornado pelo OpenStreetMap"
+                    cells = tabela_geo.add_row().cells
+                    cells[0].text, cells[1].text = rotulo, nomes
+                _formatar_tabela(tabela_geo, [5.0, 12.0])
             elif geo.get("erro"):
-                doc.add_paragraph("Consulta do OpenStreetMap indisponível. Não é possível concluir que não existam serviços no entorno. Detalhe técnico: %s" % geo["erro"])
-            elif "raio_m" in geo:
-                doc.add_paragraph("A consulta do OpenStreetMap foi concluída, mas não retornou pontos de interesse em até 5 km do ponto pesquisado. Isso não comprova inexistência de serviços; significa apenas que nenhum objeto correspondente às categorias pesquisadas foi retornado pela base.")
-            elif geo.get('nivel_localizado') == 'municipio':
-                doc.add_paragraph('Não foram calculadas proximidades pontuais porque somente o município foi localizado.')
+                doc.add_paragraph(
+                    "Consulta cartográfica indisponível. Isso não permite concluir que não existam serviços no entorno."
+                )
+            elif nivel == "municipio":
+                doc.add_paragraph(
+                    "Não foram calculadas proximidades pontuais porque somente o município foi localizado."
+                )
             else:
-                doc.add_paragraph('Não foi possível localizar endereço, rua ou bairro para calcular proximidades.')
-        if i < len(registros):
-            doc.add_page_break()
+                doc.add_paragraph(
+                    "Não foi possível localizar endereço, rua ou bairro para calcular proximidades."
+                )
 
     doc.add_heading("3. Conclusão e limitações", level=1)
-    if consultar_geografia:
-        doc.add_paragraph("Este relatório organiza os dados existentes na base do ABIR TI, indicadores municipais de segurança pública e Defesa Civil, e referências de equipamentos públicos e serviços próximos quando disponíveis. Os dados municipais não representam ocorrências no endereço específico. Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Validar edital, matrícula, débitos, ocupação e condições locais antes de qualquer lance.")
-        doc.add_paragraph("Fonte geográfica: OpenStreetMap (Nominatim e Overpass API), quando disponível. Os dados são consultados sob demanda e armazenados em cache local para reduzir chamadas repetidas.")
-    else:
-        doc.add_paragraph("Este relatório apresenta os dados cadastrais e indicadores econômicos municipais disponíveis. A pesquisa geográfica de endereço e proximidade não foi solicitada e, portanto, não integra este documento. Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Validar edital, matrícula, débitos, ocupação e condições locais antes de qualquer lance.")
+    doc.add_paragraph(
+        "Este relatório organiza dados cadastrais, indicadores econômicos e estatísticas municipais, "
+        "além de referências cartográficas de serviços próximos quando disponíveis. Dados municipais "
+        "não representam ocorrências no endereço específico. O documento não constitui laudo de avaliação, "
+        "parecer jurídico, vistoria ou recomendação de investimento. Validar edital, matrícula, débitos, "
+        "ocupação e condições locais antes de qualquer lance."
+    )
+    doc.add_paragraph(
+        "Fontes: IBGE/SIDRA e API de Localidades; bases territoriais integradas quando disponíveis; "
+        "OpenStreetMap (Nominatim/Overpass), sob consulta e cache."
+    )
     for section in doc.sections:
         footer = section.footer.paragraphs[0]
         footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        footer.add_run("ABIR TI | Relatório gerado automaticamente")
+        footer.add_run("ABIR TI | Relatório de Inteligência Imobiliária")
     buffer = BytesIO()
     doc.save(buffer)
     return buffer.getvalue()
