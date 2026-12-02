@@ -53,6 +53,7 @@ def _e(value):
 def gerar_relatorio_html(df):
     """Retorna um relatório HTML autocontido, sem geocodificação ou dependências extras."""
     records = df.fillna("").to_dict(orient="records")
+    records.sort(key=lambda row: (_txt(row.get("Municipio")).casefold(), _txt(row.get("Estado")).casefold()))
     generated = datetime.now().strftime("%d/%m/%Y às %H:%M")
     total = len(records)
 
@@ -220,7 +221,7 @@ def gerar_relatorio_html(df):
                     )
                 if desastres is not None and not desastres.empty:
                     desastres_por_municipio[(municipio, estado)] = (
-                        desastres.sort_values("ano", ascending=False).head(8).to_dict(orient="records")
+                        desastres.sort_values("ano", ascending=False).to_dict(orient="records")
                     )
                 else:
                     desastres_por_municipio[(municipio, estado)] = []
@@ -229,59 +230,75 @@ def gerar_relatorio_html(df):
                 desastres_por_municipio[(municipio, estado)] = []
 
     def cartao_desastres(municipio, estado):
+        """Resume recorrência municipal sem despejar uma tabela extensa no dossiê."""
         registros = desastres_por_municipio.get((municipio, estado), [])
-        if not registros:
-            return (
-                "<article class='calamity-card'>"
-                "<b>🌧️ Histórico de calamidades e desastres</b>"
-                "<p class='muted'>Não há registros municipais disponíveis na base territorial integrada. "
-                "Isso não significa que o município não tenha histórico de ocorrências.</p>"
-                "<small>Fonte consultada: MIDR — Atlas Digital de Desastres.</small>"
-                "</article>"
-            )
+        grupos = {}
+        for item in registros:
+            tipo = _txt(item.get("tipo_desastre"))
+            ano_num = _num(item.get("ano"))
+            if tipo == "Não informado" or ano_num is None:
+                continue
+            ano = int(ano_num)
+            grupo = grupos.setdefault(tipo, {
+                "anos": set(), "registros": 0, "mortos": 0, "feridos": 0,
+                "desabrigados": 0, "desalojados": 0, "danos": 0.0,
+                "tem_danos": False,
+            })
+            grupo["anos"].add(ano)
+            grupo["registros"] += 1
+            for campo in ("mortos", "feridos", "desabrigados", "desalojados"):
+                valor = _num(item.get(campo))
+                if valor is not None:
+                    grupo[campo] += valor
+            danos = _num(item.get("valor_danos"))
+            if danos is not None:
+                grupo["danos"] += danos
+                grupo["tem_danos"] = True
 
-        def quantidade(valor):
-            if valor is None:
-                return "—"
-            try:
-                import pandas as pd
-                if pd.isna(valor):
-                    return "—"
-                return f"{float(valor):,.0f}".replace(",", ".")
-            except (TypeError, ValueError):
-                return "—"
+        if not grupos:
+            # Sem ocorrências disponíveis: não ocupa espaço com um cartão vazio.
+            return ""
 
         linhas = []
-        fontes = []
-        for item in registros:
-            ano = _e(item.get("ano", "—"))
-            tipo = _e(item.get("tipo_desastre") or "Desastre não especificado")
-            impactos = (
-                "Mortos: " + quantidade(item.get("mortos"))
-                + " · Feridos: " + quantidade(item.get("feridos"))
-                + " · Desabrigados: " + quantidade(item.get("desabrigados"))
-                + " · Desalojados: " + quantidade(item.get("desalojados"))
-            )
-            danos = item.get("valor_danos")
-            danos_txt = _money(danos) if danos is not None and str(danos).strip() not in ("", "nan", "None") else "Não informado"
+        for tipo, grupo in sorted(grupos.items(), key=lambda par: par[0].casefold()):
+            anos = sorted(grupo["anos"])
+            if len(anos) == 1:
+                recorrencia = "registro identificado apenas em " + str(anos[0])
+            else:
+                intervalos = [anos[i] - anos[i - 1] for i in range(1, len(anos))]
+                menor, maior = min(intervalos), max(intervalos)
+                if menor == maior:
+                    recorrencia = "intervalo observado de aproximadamente " + str(menor) + " ano(s)"
+                else:
+                    recorrencia = "intervalos observados entre " + str(menor) + " e " + str(maior) + " anos"
+            anos_txt = ", ".join(str(ano) for ano in anos)
+            impactos = []
+            for campo, rotulo in (
+                ("mortos", "óbitos"), ("feridos", "feridos"),
+                ("desabrigados", "desabrigados"), ("desalojados", "desalojados")
+            ):
+                valor = grupo[campo]
+                if valor > 0:
+                    impactos.append(str(int(valor)) + " " + rotulo)
+            resumo_impactos = (" Impactos acumulados registrados: " + ", ".join(impactos) + ".") if impactos else ""
+            danos_txt = ""
+            if grupo["tem_danos"] and grupo["danos"] > 0:
+                danos_txt = " Danos materiais informados (soma dos registros): " + _money(grupo["danos"]) + "."
             linhas.append(
-                "<tr><td>" + ano + "</td><td>" + tipo + "</td><td>" + _e(impactos)
-                + "</td><td>" + _e(danos_txt) + "</td></tr>"
+                "<li><b>" + _e(tipo) + ":</b> " + str(grupo["registros"])
+                + " registro(s), nos anos " + _e(anos_txt) + "; " + _e(recorrencia) + "."
+                + _e(resumo_impactos + danos_txt) + "</li>"
             )
-            url = item.get("url_fonte")
-            if url and str(url).startswith(("https://", "http://")):
-                fontes.append(str(url))
-        fonte_url = fontes[0] if fontes else "https://atlasdigital.mdr.gov.br/paginas/downloads.xhtml"
+
         return (
             "<article class='calamity-card'>"
             "<div class='calamity-title'><b>🌧️ Histórico municipal de calamidades e desastres</b>"
             "<span>" + _e(municipio + "/" + estado) + "</span></div>"
-            "<div class='table-scroll'><table class='calamity-table'><thead><tr>"
-            "<th>Ano</th><th>Tipo de ocorrência</th><th>Impactos registrados</th><th>Danos materiais</th>"
-            "</tr></thead><tbody>" + "".join(linhas) + "</tbody></table></div>"
+            "<ul class='calamity-summary'>" + "".join(linhas) + "</ul>"
             "<p class='crime-source'>Fonte: MIDR — Atlas Digital de Desastres. "
-            "<a href='" + _e(fonte_url) + "'>Consultar base oficial</a>. "
-            "Registros agregados por município; não indicam que o imóvel específico tenha sido atingido.</p>"
+            "<a href='https://atlasdigital.mdr.gov.br/paginas/downloads.xhtml'>Consultar base oficial</a>. "
+            "A recorrência é calculada pelos anos com registros disponíveis, não é previsão de novos eventos. "
+            "Os dados são municipais e não demonstram que o imóvel específico tenha sido atingido.</p>"
             "</article>"
         )
 
@@ -344,7 +361,12 @@ def gerar_relatorio_html(df):
         )
 
     fichas = []
+    ultima_cidade = None
     for index, row in enumerate(records, 1):
+        cidade_atual = (municipio if (municipio := _txt(row.get("Municipio"))) else "Município não informado", _txt(row.get("Estado")))
+        if cidade_atual != ultima_cidade:
+            fichas.append("<section class='city-group'><h3>📍 " + _e(cidade_atual[0]) + "/" + _e(cidade_atual[1]) + "</h3></section>")
+            ultima_cidade = cidade_atual
         municipio = _txt(row.get("Municipio"))
         estado = _txt(row.get("Estado"))
         endereco = ", ".join(
@@ -430,7 +452,7 @@ def gerar_relatorio_html(df):
             + qr_html
             + '<h4>📍 Contexto geográfico</h4>' + cartao_geografico
             + '<h4>💹 Contexto econômico municipal</h4>' + cartao_economico
-            + '<h4>🌧️ Histórico de calamidades e desastres</h4>' + cartao_desastre
+            + ('<h4>🌧️ Síntese de calamidades e desastres</h4>' + cartao_desastre if cartao_desastre else '')
             + '<h4>🛡️ Segurança pública</h4>' + cartao_crime
             + '</div></article>'
         )
@@ -468,7 +490,7 @@ nav h2,.section h2{color:var(--navy);margin:0 0 14px}nav a{display:inline-block;
 .crime-source{font-size:11px;color:var(--muted);margin:6px 0}.crime-records{font-size:12px;margin-top:10px}.crime-records ul{margin:5px 0;padding-left:20px}.crime-records li{margin:3px 0}.crime-na{border-left-color:#aab5bf}.econ-card h3{color:var(--navy);margin:0 0 12px}.econ-table th,.econ-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}.econ-table thead th{background:#edf4f4;color:var(--navy)}.econ-table tbody th{font-weight:600;color:#526578;background:#f8fafb}.econ-icon{width:42px;font-size:20px}.econ-source{font-size:12px;color:var(--muted);margin:7px 0 0}
 .bar-row{display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center;margin:10px 0}.bar-track{height:11px;background:#e8eef1;border-radius:20px;overflow:hidden}.bar-track i{display:block;height:100%;background:var(--teal);border-radius:20px}
 table{width:100%;border-collapse:collapse}.details th,.details td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.details th{width:31%;color:#526578;background:#f7f9fa;font-weight:600}
-.property{padding:0;overflow:hidden}.property-head{background:#edf4f4;padding:18px 22px}.property-head h3{margin:4px 0;color:var(--navy)}.property-head p{margin:4px 0;color:var(--muted)}.property-body{padding:18px 22px}.property-body h4{color:var(--navy);margin:22px 0 10px}.property-body .econ-card{margin:10px 0 18px}.qr-panel{display:flex;align-items:center;gap:20px;padding:15px 0;border-top:1px solid var(--line);margin-top:12px}.qr-panel img{width:130px;height:130px;object-fit:contain}.qr-panel p{margin:5px 0}.eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--teal);font-weight:bold}.details{padding:8px 20px}.links{padding:15px 22px 20px}.action{display:inline-block;background:var(--teal);color:white!important;padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:bold}.links a{color:var(--teal);font-weight:bold}.muted{color:var(--muted)}.note{background:#fff8e8;border-left:4px solid #d7a43b;padding:14px 16px;border-radius:5px}
+.city-group{margin:28px 0 10px;padding:13px 18px;background:#e8f0f2;border-left:5px solid var(--teal);border-radius:8px}.city-group h3{margin:0;color:var(--navy);font-size:19px}.calamity-summary{margin:12px 0;padding-left:20px}.calamity-summary li{margin:8px 0}.property{padding:0;overflow:hidden}.property-head{background:#edf4f4;padding:18px 22px}.property-head h3{margin:4px 0;color:var(--navy)}.property-head p{margin:4px 0;color:var(--muted)}.property-body{padding:18px 22px}.property-body h4{color:var(--navy);margin:22px 0 10px}.property-body .econ-card{margin:10px 0 18px}.qr-panel{display:flex;align-items:center;gap:20px;padding:15px 0;border-top:1px solid var(--line);margin-top:12px}.qr-panel img{width:130px;height:130px;object-fit:contain}.qr-panel p{margin:5px 0}.eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--teal);font-weight:bold}.details{padding:8px 20px}.links{padding:15px 22px 20px}.action{display:inline-block;background:var(--teal);color:white!important;padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:bold}.links a{color:var(--teal);font-weight:bold}.muted{color:var(--muted)}.note{background:#fff8e8;border-left:4px solid #d7a43b;padding:14px 16px;border-radius:5px}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:35px}
 @media(max-width:650px){.wrap{padding:12px}.cover{padding:32px 24px}.cover h1{font-size:27px}.bar-row{grid-template-columns:95px 1fr 25px}.details th{width:38%}}
 @media print{body{background:white}.wrap{max-width:none;padding:0}.cover{border-radius:0;break-after:page}nav{break-after:page}.property{break-inside:avoid}.econ-card{break-inside:avoid}.action{background:white;color:var(--teal)!important;border:1px solid var(--teal)}a{color:inherit}}
@@ -480,7 +502,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:35px}
 <div class="stamp">Gerado em """ + generated + """ · Imóveis incluídos: """ + str(total) + """</div></header>
 <nav><h2>Navegação</h2>
 <a href="#resumo">1. Sumário executivo</a><a href="#financeiro">2. Inteligência financeira</a>
-<a href="#economia">3. Inteligência econômica</a><a href="#distribuicao">4. Distribuição territorial</a><a href="#fontes">5. Portais de origem</a><a href="#dossies">6. Dossiês individuais</a></nav>
+<a href="#distribuicao">3. Distribuição territorial</a><a href="#fontes">4. Portais de origem</a><a href="#dossies">5. Dossiês por município</a></nav>
 <section class="section" id="resumo"><h2>1. Sumário executivo</h2><div class="kpis">
 <div class="kpi"><small>Imóveis selecionados</small><strong>""" + str(total) + """</strong></div>
 <div class="kpi"><small>Com avaliação numérica</small><strong>""" + str(len(avaliados)) + """</strong></div>
@@ -488,15 +510,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:35px}
 <div class="kpi"><small>Deságio médio indicativo</small><strong>""" + (f"{desconto_medio:.1f}%".replace(".", ",") if desconto_medio is not None else "N/D") + """</strong></div>
 </div><p class="note">Este documento organiza os dados existentes na base consultada. Campos ausentes são apresentados como não informados; não são estimados nem completados por suposição.</p></section>
 <section class="section" id="financeiro"><h2>2. Inteligência financeira</h2><div class="panel">
-<p><b>Soma das avaliações informadas:</b> """ + _money(total_avaliacao) + """</p>
+<p><b>Soma das avaliações informadas:</b> """ + (_money(total_avaliacao) if avaliados else "Não informado") + """</p>
 <p><b>Soma dos preços de referência:</b> """ + _money(total_referencia) + """</p>
 <p><b>Imóveis com avaliação e preço comparáveis:</b> """ + str(len(descontos)) + """</p>
 <p><b>Deságio médio indicativo:</b> """ + (f"{desconto_medio:.2f}%".replace(".", ",") if desconto_medio is not None else "Não calculável com os dados disponíveis") + """</p>
 <p class="muted">O preço de referência prioriza lance inicial; na ausência, usa 1ª praça e depois 2ª praça. O deságio é uma comparação aritmética com a avaliação informada, não uma avaliação independente ou garantia de economia.</p>
 </div></section>
-<section class="section" id="economia"><h2>3. Inteligência econômica municipal</h2>""" + ("".join(economicos) if economicos else '<p class="muted">Indicadores econômicos municipais não disponíveis para os municípios selecionados.</p>') + """</section>
-<section class="section" id="distribuicao"><h2>4. Distribuição territorial</h2><div class="panel"><h3>Imóveis por UF</h3>""" + bar_rows(ufs) + """</div></section>
-<section class="section" id="fontes"><h2>5. Distribuição por portal de origem</h2><div class="panel">""" + bar_rows(fontes) + """</div></section>
-<section class="section" id="dossies"><h2>6. Fichas individualizadas</h2>""" + ("".join(fichas) if fichas else '<p class="muted">Nenhum imóvel selecionado.</p>') + """</section>
+<section class="section" id="distribuicao"><h2>3. Distribuição territorial</h2><div class="panel"><h3>Imóveis por UF</h3>""" + bar_rows(ufs) + """</div></section>
+<section class="section" id="fontes"><h2>4. Distribuição por portal de origem</h2><div class="panel">""" + bar_rows(fontes) + """</div></section>
+<section class="section" id="dossies"><h2>5. Dossiês organizados por município</h2>""" + ("".join(fichas) if fichas else '<p class="muted">Nenhum imóvel selecionado.</p>') + """</section>
 <footer>ABIR TI · Relatório gerado automaticamente a partir dos registros selecionados.<br>Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Confirme edital, matrícula, débitos, ocupação e condições do imóvel diretamente nas fontes oficiais.</footer>
 </main></body></html>"""
