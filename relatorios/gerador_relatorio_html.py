@@ -233,7 +233,7 @@ def gerar_relatorio_html(df):
                     ocorr_txt = "não informado" if ocorr is None else f"{float(ocorr):,.0f}".replace(",", ".")
                     vit_txt = "não informado" if vit is None else f"{float(vit):,.0f}".replace(",", ".")
                     linhas_sinesp += "<li>" + _e(item.get("periodo")) + " — " + _e(item.get("evento")) + ": " + ocorr_txt + " ocorrências; " + vit_txt + " vítimas</li>"
-                linhas_sinesp += "</ul></div>"
+                linhas_sinesp += "</ul><small>Fonte: MJSP/SINESP VDE — <a href='https://www.gov.br/mj/pt-br/assuntos/sua-seguranca/seguranca-publica/estatistica/download/dnsp-base-de-dados' target='_blank' rel='noopener'>consultar base oficial</a>.</small></div>"
             return (
                 "<article class='crime-card crime-na'>"
                 "<div class='crime-head'><span class='crime-icon'>🛡️</span><div><b>Segurança pública municipal</b>"
