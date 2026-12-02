@@ -185,3 +185,31 @@ Criar um Fine-grained personal access token no GitHub limitado ao repositório `
 - Publicar somente informações adequadas à divulgação externa.
 - Para retirar um relatório, excluir o respectivo arquivo em `relatorios_publicos/`. A remoção na origem pode não invalidar imediatamente cópias temporárias mantidas por CDN/navegadores.
 - O serviço de visualização externo é gratuito e não oferece garantia formal de disponibilidade. Para uso institucional permanente, migrar para hospedagem própria com autenticação e revogação controlada.
+
+
+## 11. Indicadores municipais de criminalidade nos relatórios
+
+Os relatórios HTML e Word apresentam um resumo visual de segurança pública por município, com ícones pequenos, taxa de homicídios por 100 mil habitantes, quantidade registrada quando disponível, ano de referência e fonte.
+
+### Fonte e abrangência
+
+- Ipea / Atlas da Violência: séries municipais de homicídios registrados (série 20: taxa; série 328: quantidade), com base no Sistema de Informações sobre Mortalidade (SIM/MS).
+- SINESP/VDE: outros indicadores municipais somente quando já estiverem disponíveis na base territorial local integrada.
+- O cache do módulo `relatorios/inteligencia_criminalidade.py` tem validade de até 90 dias e mantém o último snapshot válido se a consulta falhar.
+
+### Classificação analítica ABIR TI
+
+A classificação é uma faixa de triagem criada para o relatório, não um rótulo oficial do Ipea ou do MJSP:
+
+- **Baixo:** até 10 homicídios registrados por 100 mil habitantes.
+- **Médio:** acima de 10 até 30 por 100 mil.
+- **Alto:** acima de 30 por 100 mil.
+
+A classificação se refere exclusivamente à violência letal medida por homicídios registrados. Não representa toda a criminalidade, não mede ocorrências no bairro ou no endereço do imóvel e não substitui análise local. Quando não há dado municipal válido, o relatório informa a indisponibilidade e não atribui classificação.
+
+O Atlas da Violência 2026 também apresenta estimativas de homicídios ocultos em suas análises e alerta para limitações dos registros oficiais. A série municipal integrada pelo ABIR TI nesta versão utiliza a série de homicídios registrados; não deve ser confundida com a estimativa de homicídios registrados + ocultos.
+
+Fontes:
+- Ipea — [Atlas da Violência](https://www.ipea.gov.br/atlasviolencia/)
+- Ipea / FBSP — [Atlas da Violência 2026](https://forumseguranca.org.br/wp-content/uploads/2026/05/atlas-violencia-2026-relatorio-completo.pdf)
+- MJSP — [Mapa da Segurança Pública 2026](https://www.gov.br/mj/pt-br/assuntos/noticias/mapa-da-seguranca-publica-2026-traz-30-indicadores-nacionais-sobre-criminalidade/)
