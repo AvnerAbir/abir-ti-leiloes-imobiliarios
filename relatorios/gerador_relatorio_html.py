@@ -91,6 +91,81 @@ def gerar_relatorio_html(df):
             )
         return "".join(pieces)
 
+    # Indicadores econômicos: consulta uma vez por município, mesmo que haja
+    # vários imóveis da mesma cidade no relatório.
+    economicos = []
+    municipios_unicos = sorted({
+        (_txt(row.get("Municipio")), _txt(row.get("Estado")))
+        for row in records
+        if _txt(row.get("Municipio")) != "Não informado"
+        and _txt(row.get("Estado")) != "Não informado"
+    })
+    cache_economico = {}
+    try:
+        from relatorios.inteligencia_economica_ibge import (
+            obter_uf, localizar_municipio, buscar_pib,
+            buscar_pib_per_capita, formatar_numero
+        )
+    except Exception:
+        obter_uf = localizar_municipio = buscar_pib = buscar_pib_per_capita = formatar_numero = None
+
+    for municipio, estado in municipios_unicos:
+        uf = obter_uf(estado) if obter_uf else None
+        codigo = None
+        pib = per_capita = None
+        erro_consulta = False
+        if uf:
+            try:
+                codigo = localizar_municipio(municipio, uf, cache_economico)
+                if codigo:
+                    try:
+                        pib = buscar_pib(codigo, cache_economico)
+                    except Exception:
+                        erro_consulta = True
+                    try:
+                        per_capita = buscar_pib_per_capita(codigo, cache_economico)
+                    except Exception:
+                        erro_consulta = True
+            except Exception:
+                erro_consulta = True
+
+        def linha_economica(icone, indicador, valor, ano="—"):
+            return (
+                "<tr><td class='econ-icon'>" + icone + "</td><th>" + _e(indicador)
+                + "</th><td>" + _e(valor) + "</td><td>" + _e(ano) + "</td></tr>"
+            )
+
+        linhas = [
+            linha_economica("🏙️", "Município", municipio + "/" + (uf or estado)),
+            linha_economica("🆔", "Código IBGE", codigo or "Não localizado"),
+        ]
+        if pib:
+            valor_pib = "R$ " + formatar_numero(pib["pib_mil_reais"] / 1000) + " milhões"
+            linhas.append(linha_economica("💹", "PIB municipal", valor_pib, pib.get("ano", "—")))
+        else:
+            linhas.append(linha_economica("💹", "PIB municipal", "Indisponível", "—"))
+        if per_capita:
+            valor_pc = "R$ " + formatar_numero(per_capita["pib_per_capita"])
+            linhas.append(linha_economica("💰", "PIB per capita", valor_pc, per_capita.get("ano", "—")))
+        else:
+            linhas.append(linha_economica("💰", "PIB per capita", "Indisponível", "—"))
+
+        notas = (
+            "<p class='econ-source'>PIB municipal: IBGE/SIDRA, tabela 5938, variável 37. "
+            "Abrangência municipal; valores a preços correntes.</p>"
+            "<p class='econ-source'>PIB per capita: IBGE, indicador 47001. "
+            "Abrangência municipal; valor por habitante.</p>"
+            "<p class='econ-source'>O PIB per capita é uma média por habitante e não representa "
+            "a renda efetivamente recebida por cada morador.</p>"
+        )
+        if erro_consulta:
+            notas += "<p class='muted'>Uma ou mais consultas ao IBGE não responderam. Os valores indisponíveis não foram estimados.</p>"
+        economicos.append(
+            "<article class='econ-card'><h3>🏛️ " + _e(municipio) + "/" + _e(uf or estado) + "</h3>"
+            "<table class='econ-table'><thead><tr><th colspan='2'>Indicador</th><th>Resultado</th><th>Ano</th></tr></thead>"
+            "<tbody>" + "".join(linhas) + "</tbody></table>" + notas + "</article>"
+        )
+
     fichas = []
     for index, row in enumerate(records, 1):
         endereco = ", ".join(
@@ -159,6 +234,7 @@ nav,.panel,.property{background:white;border:1px solid var(--line);border-radius
 nav h2,.section h2{color:var(--navy);margin:0 0 14px}nav a{display:inline-block;color:var(--teal);text-decoration:none;font-weight:bold;margin:5px 18px 5px 0}
 .section{margin-top:32px;scroll-margin-top:16px}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:18px}.kpi small{display:block;color:var(--muted)}.kpi strong{display:block;color:var(--navy);font-size:25px;margin-top:5px}
+.econ-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}.econ-card h3{color:var(--navy);margin:0 0 12px}.econ-table th,.econ-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}.econ-table thead th{background:#edf4f4;color:var(--navy)}.econ-table tbody th{font-weight:600;color:#526578;background:#f8fafb}.econ-icon{width:42px;font-size:20px}.econ-source{font-size:12px;color:var(--muted);margin:7px 0 0}
 .bar-row{display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center;margin:10px 0}.bar-track{height:11px;background:#e8eef1;border-radius:20px;overflow:hidden}.bar-track i{display:block;height:100%;background:var(--teal);border-radius:20px}
 table{width:100%;border-collapse:collapse}.details th,.details td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.details th{width:31%;color:#526578;background:#f7f9fa;font-weight:600}
 .property{padding:0;overflow:hidden}.property-head{background:#edf4f4;padding:18px 22px}.property-head h3{margin:4px 0;color:var(--navy)}.eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--teal);font-weight:bold}.details{padding:8px 20px}.links{padding:15px 22px 20px}.action{display:inline-block;background:var(--teal);color:white!important;padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:bold}.links a{color:var(--teal);font-weight:bold}.muted{color:var(--muted)}.note{background:#fff8e8;border-left:4px solid #d7a43b;padding:14px 16px;border-radius:5px}
@@ -173,7 +249,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:35px}
 <div class="stamp">Gerado em """ + generated + """ · Imóveis incluídos: """ + str(total) + """</div></header>
 <nav><h2>Navegação</h2>
 <a href="#resumo">1. Sumário executivo</a><a href="#financeiro">2. Inteligência financeira</a>
-<a href="#distribuicao">3. Distribuição territorial</a><a href="#fontes">4. Fontes consultadas</a><a href="#dossies">5. Dossiês individuais</a></nav>
+<a href="#economia">3. Inteligência econômica</a><a href="#distribuicao">4. Distribuição territorial</a><a href="#fontes">5. Fontes consultadas</a><a href="#dossies">6. Dossiês individuais</a></nav>
 <section class="section" id="resumo"><h2>1. Sumário executivo</h2><div class="kpis">
 <div class="kpi"><small>Imóveis selecionados</small><strong>""" + str(total) + """</strong></div>
 <div class="kpi"><small>Com avaliação numérica</small><strong>""" + str(len(avaliados)) + """</strong></div>
@@ -187,6 +263,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:35px}
 <p><b>Deságio médio indicativo:</b> """ + (f"{desconto_medio:.2f}%".replace(".", ",") if desconto_medio is not None else "Não calculável com os dados disponíveis") + """</p>
 <p class="muted">O preço de referência prioriza lance inicial; na ausência, usa 1ª praça e depois 2ª praça. O deságio é uma comparação aritmética com a avaliação informada, não uma avaliação independente ou garantia de economia.</p>
 </div></section>
+<section class="section" id="economia"><h2>3. Inteligência econômica municipal</h2>""" + ("".join(economicos) if economicos else '<p class="muted">Indicadores econômicos municipais não disponíveis para os municípios selecionados.</p>') + """</section>
 <section class="section" id="distribuicao"><h2>3. Distribuição territorial</h2><div class="panel"><h3>Imóveis por UF</h3>""" + bar_rows(ufs) + """</div></section>
 <section class="section" id="fontes"><h2>4. Fontes consultadas</h2><div class="panel">""" + bar_rows(fontes) + """</div></section>
 <section class="section" id="dossies"><h2>5. Dossiês individuais</h2>""" + ("".join(fichas) if fichas else '<p class="muted">Nenhum imóvel selecionado.</p>') + """</section>
