@@ -10,7 +10,7 @@ URL_LOCALIDADES = "https://servicodados.ibge.gov.br/api/v1/localidades/municipio
 # para clientes automatizados em 2026. A API oficial de Agregados v3 fornece
 # os mesmos dados SIDRA e é servida pelo domínio servicodados.ibge.gov.br.
 URL_AGREGADOS = "https://servicodados.ibge.gov.br/api/v3/agregados"
-URL_INDICADORES = "https://servicodados.ibge.gov.br/api/v1/pesquisas/indicadores"
+URL_INDICADORES = "https://servicodados.ibge.gov.br/api/v1/pesquisas"
 HEADERS = {"Accept": "application/json", "User-Agent": "ABIR-TI/1.0"}
 
 
@@ -113,7 +113,7 @@ def buscar_pib_per_capita(codigo, cache):
     # A rota de resultados por indicador usa o código municipal completo
     # de sete dígitos retornado pela API Localidades (ex.: 2910800).
     codigo_api = str(codigo).strip().zfill(7)
-    url = f"{URL_INDICADORES}/47001/resultados/{codigo_api}"
+    url = f"{URL_INDICADORES}/-/indicadores/47001/resultados/{codigo_api}"
     resposta = requests.get(
         url, headers=HEADERS, timeout=(5, 20)
     )
