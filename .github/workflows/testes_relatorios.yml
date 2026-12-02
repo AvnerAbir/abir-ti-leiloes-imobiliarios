@@ -135,6 +135,13 @@ jobs:
                       "Verifique acima a estrutura da resposta e o mapa IBGE."
                   )
 
+          # Reutiliza as respostas reais já baixadas para não fazer uma segunda
+          # transferência dos dois arquivos do Ipea (cada um tem cerca de 10 MB).
+          crime._buscar_json = lambda url: {
+              crime.URL_MUNICIPIOS: payloads["municipios_ibge"],
+              crime.URL_SERIE: payloads["taxas_ipea"],
+              crime.URL_NUMERO: payloads["numeros_ipea"],
+          }[url]
           base = crime._obter_bases()
           print("\\nRESULTADO DO MÓDULO:", json.dumps({
               "erro": base.get("erro"),
