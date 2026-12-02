@@ -121,12 +121,16 @@ def test_html_generation_escapes_content_and_deduplicates_municipal_calls(monkey
     out = html.gerar_relatorio_html(sample_df())
     assert out.lower().startswith("<!doctype html>")
     assert out.count('class="property"') == 2
-    assert out.count("<article class='econ-card'>") == 1
+    assert out.count("<article class='econ-card'>") == 3  # resumo municipal + duas fichas
     assert calls == {"localizar": 1, "pib": 1, "pc": 1}
     assert "javascript:alert(1)" not in out
     assert "TESTE-001" in out and "TESTE-002" in out
     assert "R$ 300.000,00" in out
     assert "Bairro Inventado" in out
+    assert "FICHA INDIVIDUALIZADA" in out
+    assert "Inteligência econômica municipal" in out
+    assert "QR Code do anúncio" in out
+    assert "Imóvel 001 — código TESTE-001" in out
 
 
 def test_html_handles_empty_dataframe(monkeypatch):
@@ -149,6 +153,8 @@ def test_word_docx_generation_without_geocoding(monkeypatch):
     assert "RELATÓRIO DE INTELIGÊNCIA IMOBILIÁRIA" in xml
     assert "TESTE-001" in xml
     assert "TESTE-002" in xml
+    assert "Dados do imóvel" in xml
+    assert "Tipo de imóvel" in xml
 
 
 def test_python_sources_compile():
