@@ -207,6 +207,10 @@ def test_base_consolidada_carregada_pelo_app_tem_campos_essenciais():
         "localizacao_completa_pct": round((estados & municipios).mean() * 100, 2),
         "link_http_pct": round(links.mean() * 100, 2),
         "classificacao": df["Classificacao"].value_counts().to_dict() if "Classificacao" in df else {},
+        "ufs_distintas": sorted(df["Estado"].dropna().astype(str).str.strip().unique().tolist()),
+        "duplicatas_exatas": int(df.duplicated().sum()),
+        "duplicatas_fonte_codigo": int(df.duplicated(subset=["Site_Origem", "Codigo_Imovel"]).sum()),
+        "data_captura_preenchida": int(df["Data_Captura"].astype(str).str.strip().ne("").sum()) if "Data_Captura" in df else None,
     })
 
 
