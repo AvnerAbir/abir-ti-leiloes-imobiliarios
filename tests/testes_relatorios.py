@@ -343,3 +343,18 @@ def test_parser_ipea_preserva_taxa_zero_e_ano_mais_recente():
     ]
     dados = criminalidade._extrair_observacoes(payload, mapa)
     assert dados == {"2910800": {"ano": 2024, "valor": 12.5}}
+
+
+def test_parser_ipea_aceita_observacoes_aninhadas():
+    mapa = {"2910800": {"municipio": "Feira de Santana", "uf": "BA"}}
+    payload = {
+        "series": [{
+            "regiao_id": "2910800",
+            "observations": [
+                {"ano": 2023, "valor": 10.0},
+                {"ano": 2024, "valor": 0},
+            ],
+        }]
+    }
+    dados = criminalidade._extrair_observacoes(payload, mapa)
+    assert dados == {"2910800": {"ano": 2024, "valor": 0.0}}
