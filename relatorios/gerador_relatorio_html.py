@@ -186,6 +186,59 @@ def gerar_relatorio_html(df):
         economicos.append(cartao_economico)
         economicos_por_municipio[(municipio, estado)] = cartao_economico
 
+    # Segurança pública: uma consulta por município, reutilizada em todas as fichas.
+    criminalidade_por_municipio = {}
+    try:
+        from relatorios.inteligencia_criminalidade import obter_indicador_criminalidade
+    except Exception:
+        obter_indicador_criminalidade = None
+
+    for municipio, estado in municipios_unicos:
+        if obter_indicador_criminalidade:
+            try:
+                criminalidade_por_municipio[(municipio, estado)] = obter_indicador_criminalidade(municipio, estado)
+            except Exception as exc:
+                criminalidade_por_municipio[(municipio, estado)] = {
+                    "status": "indisponivel", "mensagem": f"Consulta indisponível ({type(exc).__name__})."
+                }
+        else:
+            criminalidade_por_municipio[(municipio, estado)] = {
+                "status": "indisponivel", "mensagem": "Módulo de criminalidade indisponível."
+            }
+
+    def cartao_criminalidade(dado, municipio, estado):
+        if dado.get("status") != "ok":
+            mensagem = dado.get("mensagem", "Indicador municipal não disponível.")
+            return (
+                "<article class='crime-card crime-na'>"
+                "<div class='crime-head'><span class='crime-icon'>🛡️</span><div><b>Segurança pública municipal</b>"
+                "<small>" + _e(municipio + "/" + estado) + "</small></div></div>"
+                "<p class='muted'>" + _e(mensagem) + "</p>"
+                "<p class='crime-source'>Sem dado válido: nenhuma classificação foi atribuída.</p></article>"
+            )
+        taxa = dado.get("taxa_por_100_mil")
+        taxa_txt = f"{taxa:.1f}".replace(".", ",") if taxa is not None else "N/D"
+        quantidade = dado.get("homicidios_registrados")
+        quantidade_txt = str(int(quantidade)) if quantidade is not None else "N/D"
+        classe = dado.get("classificacao", "Indisponível")
+        classe_css = {"Baixo": "baixo", "Médio": "medio", "Alto": "alto"}.get(classe, "na")
+        aviso = dado.get("aviso_atualizacao", "")
+        return (
+            "<article class='crime-card'>"
+            "<div class='crime-head'><span class='crime-icon'>🛡️</span><div><b>Panorama de violência letal</b>"
+            "<small>" + _e(municipio + "/" + estado) + " · referência " + _e(dado.get("ano", "—")) + "</small></div>"
+            "<span class='crime-badge " + classe_css + "'>" + _e(classe) + "</span></div>"
+            "<div class='crime-stats'><div><span>⚠️ Taxa de homicídios</span><strong>" + taxa_txt
+            + "</strong><small>por 100 mil habitantes</small></div><div><span>📊 Homicídios registrados</span><strong>"
+            + quantidade_txt + "</strong><small>ocorrências no ano</small></div></div>"
+            "<p class='crime-source'>Classificação analítica ABIR TI: baixo até 10; médio acima de 10 até 30; alto acima de 30 homicídios registrados por 100 mil habitantes. Não é classificação oficial.</p>"
+            "<p class='crime-source'>Fonte: Ipea — Atlas da Violência, séries municipais de homicídios registrados; SIM/MS. "
+            "<a href='" + _e(dado.get("url_fonte", "https://www.ipea.gov.br/atlasviolencia/")) + "' target='_blank' rel='noopener'>Consultar fonte</a>. "
+            + _e("Consulta: " + str(dado.get("data_consulta", "—"))) + "</p>"
+            + ("<p class='muted'>" + _e(aviso) + "</p>" if aviso else "")
+            + "</article>"
+        )
+
     fichas = []
     for index, row in enumerate(records, 1):
         municipio = _txt(row.get("Municipio"))
@@ -245,6 +298,7 @@ def gerar_relatorio_html(df):
                 qr_html = '<p class="muted">QR Code indisponível; utilize o link do anúncio.</p>'
 
         cartao_economico = economicos_por_municipio.get((municipio, estado), "")
+        cartao_crime = cartao_criminalidade(criminalidade_por_municipio.get((municipio, estado), {}), municipio, estado)
         titulo_imovel = (
             "Imóvel " + f"{index:03d}" + " — código " + _e(row.get("Codigo_Imovel"))
         )
@@ -255,6 +309,7 @@ def gerar_relatorio_html(df):
             '<p>' + _e(row.get("Tipo_Imovel")) + ' · ' + _e(municipio) + '/' + _e(estado) + '</p></div>'
             '<div class="property-body">'
             '<h4>🏛️ Inteligência econômica municipal</h4>' + cartao_economico
+            + '<h4>🛡️ Segurança pública e violência letal</h4>' + cartao_crime
             + '<h4>🏠 Dados do imóvel</h4>'
             '<table class="details"><tbody>' + linhas_dados + '</tbody></table>'
             '<h4>🌎 Realidade geográfica do entorno</h4>'
@@ -279,7 +334,15 @@ nav,.panel,.property{background:white;border:1px solid var(--line);border-radius
 nav h2,.section h2{color:var(--navy);margin:0 0 14px}nav a{display:inline-block;color:var(--teal);text-decoration:none;font-weight:bold;margin:5px 18px 5px 0}
 .section{margin-top:32px;scroll-margin-top:16px}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:18px}.kpi small{display:block;color:var(--muted)}.kpi strong{display:block;color:var(--navy);font-size:25px;margin-top:5px}
-.econ-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}.econ-card h3{color:var(--navy);margin:0 0 12px}.econ-table th,.econ-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}.econ-table thead th{background:#edf4f4;color:var(--navy)}.econ-table tbody th{font-weight:600;color:#526578;background:#f8fafb}.econ-icon{width:42px;font-size:20px}.econ-source{font-size:12px;color:var(--muted);margin:7px 0 0}
+.econ-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}
+.crime-card{background:#fbfcfd;border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:10px;padding:14px 16px;margin:10px 0 18px}
+.crime-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.crime-head>div{flex:1}.crime-head small{display:block;color:var(--muted);font-size:12px}
+.crime-icon{font-size:25px}.crime-badge{padding:5px 11px;border-radius:20px;font-size:12px;font-weight:bold;background:#e8eef1;color:var(--navy)}
+.crime-badge.baixo{background:#e5f2e9;color:#21643a}.crime-badge.medio{background:#fff2d8;color:#855900}.crime-badge.alto{background:#fbe5e5;color:#982f2f}
+.crime-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0}
+.crime-stats>div{background:white;border:1px solid var(--line);border-radius:8px;padding:10px}
+.crime-stats span,.crime-stats small{display:block;color:var(--muted);font-size:12px}.crime-stats strong{display:block;font-size:24px;color:var(--navy)}
+.crime-source{font-size:11px;color:var(--muted);margin:6px 0}.crime-na{border-left-color:#aab5bf}.econ-card h3{color:var(--navy);margin:0 0 12px}.econ-table th,.econ-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}.econ-table thead th{background:#edf4f4;color:var(--navy)}.econ-table tbody th{font-weight:600;color:#526578;background:#f8fafb}.econ-icon{width:42px;font-size:20px}.econ-source{font-size:12px;color:var(--muted);margin:7px 0 0}
 .bar-row{display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center;margin:10px 0}.bar-track{height:11px;background:#e8eef1;border-radius:20px;overflow:hidden}.bar-track i{display:block;height:100%;background:var(--teal);border-radius:20px}
 table{width:100%;border-collapse:collapse}.details th,.details td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.details th{width:31%;color:#526578;background:#f7f9fa;font-weight:600}
 .property{padding:0;overflow:hidden}.property-head{background:#edf4f4;padding:18px 22px}.property-head h3{margin:4px 0;color:var(--navy)}.property-head p{margin:4px 0;color:var(--muted)}.property-body{padding:18px 22px}.property-body h4{color:var(--navy);margin:22px 0 10px}.property-body .econ-card{margin:10px 0 18px}.qr-panel{display:flex;align-items:center;gap:20px;padding:15px 0;border-top:1px solid var(--line);margin-top:12px}.qr-panel img{width:130px;height:130px;object-fit:contain}.qr-panel p{margin:5px 0}.eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--teal);font-weight:bold}.details{padding:8px 20px}.links{padding:15px 22px 20px}.action{display:inline-block;background:var(--teal);color:white!important;padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:bold}.links a{color:var(--teal);font-weight:bold}.muted{color:var(--muted)}.note{background:#fff8e8;border-left:4px solid #d7a43b;padding:14px 16px;border-radius:5px}
