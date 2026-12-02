@@ -243,3 +243,21 @@ def test_informacao_cache_informa_data_e_vencimento(monkeypatch, tmp_path):
     agora[0] += ibge.CACHE_TTL_SEGUNDOS + 1
     info = ibge.informacao_cache(chave)
     assert info["vencido"] is True
+
+
+def test_resposta_vazia_nao_renova_data_do_cache_antigo(monkeypatch, tmp_path):
+    chave = "ibge_pib_municipal:2910800"
+    agora = [2_000_000_000.0]
+    consultado_em = agora[0] - ibge.CACHE_TTL_SEGUNDOS - 100
+    antigo = {"ano": "2023", "pib_mil_reais": 123456.7}
+    monkeypatch.setattr(ibge.time, "time", lambda: agora[0])
+    monkeypatch.setattr(ibge, "CACHE_ARQUIVO", tmp_path / "cache_ibge.json")
+    monkeypatch.setattr(ibge, "_CACHE_CARREGADO", True)
+    ibge._CACHE_IBGE.clear()
+    ibge._CACHE_IBGE[chave] = {"consultado_em": consultado_em, "valor": antigo}
+    response = Mock()
+    response.raise_for_status.return_value = None
+    response.json.return_value = [{"NC": "cabeçalho", "V": "Valor"}]
+    monkeypatch.setattr(ibge.requests, "get", Mock(return_value=response))
+    assert ibge.buscar_pib("2910800", {}) == antigo
+    assert ibge._CACHE_IBGE[chave]["consultado_em"] == consultado_em
