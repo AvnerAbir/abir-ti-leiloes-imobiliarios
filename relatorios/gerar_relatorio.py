@@ -1,6 +1,8 @@
  
 import csv
 import os
+from io import BytesIO
+import qrcode
 from datetime import datetime
 from docx import Document
 from docx.shared import Cm, Pt, RGBColor
@@ -178,6 +180,15 @@ def executar():
                 "Clique aqui para acessar o anúncio do imóvel",
                 link
             )
+
+            documento.add_paragraph("Ou leia o QR Code para abrir o anúncio:")
+            imagem_qr = qrcode.make(link)
+            arquivo_qr = BytesIO()
+            imagem_qr.save(arquivo_qr, format="PNG")
+            arquivo_qr.seek(0)
+            paragrafo_qr = documento.add_paragraph()
+            paragrafo_qr.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            paragrafo_qr.add_run().add_picture(arquivo_qr, width=Cm(3.5))
         else:
             paragrafo_link.add_run(valor_ou_ausente(link))
 
