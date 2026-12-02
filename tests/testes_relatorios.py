@@ -157,3 +157,54 @@ def test_python_sources_compile():
                  pathlib.Path("relatorios/inteligencia_economica_ibge.py"),
                  pathlib.Path("relatorios/inteligencia_territorial.py")]:
         compile(path.read_text(encoding="utf-8-sig"), str(path), "exec")
+
+
+def test_cache_ibge_expired_is_kept_as_fallback_when_api_fails(monkeypatch, tmp_path):
+    chave = "ibge_pib_municipal:2910800"
+    agora = [2_000_000_000.0]
+    antigo = {"ano": "2023", "pib_mil_reais": 123456.7}
+    monkeypatch.setattr(ibge.time, "time", lambda: agora[0])
+    monkeypatch.setattr(ibge, "CACHE_ARQUIVO", tmp_path / "cache_ibge.json")
+    monkeypatch.setattr(ibge, "_CACHE_CARREGADO", True)
+    ibge._CACHE_IBGE.clear()
+    ibge._CACHE_IBGE[chave] = {
+        "consultado_em": agora[0] - ibge.CACHE_TTL_SEGUNDOS - 10,
+        "valor": antigo,
+    }
+    assert ibge._cache_obter(chave) is None
+    assert ibge._cache_obter(chave, permitir_vencido=True) == antigo
+    monkeypatch.setattr(
+        ibge.requests, "get",
+        Mock(side_effect=__import__("requests").Timeout("IBGE indisponível"))
+    )
+    assert ibge.buscar_pib("2910800", {}) == antigo
+
+
+def test_cache_ibge_does_not_store_empty_results():
+    chave = "teste_resultado_vazio_abir"
+    ibge._CACHE_IBGE.pop(chave, None)
+    ibge._cache_salvar(chave, None, {})
+    assert chave not in ibge._CACHE_IBGE
+
+
+def test_base_consolidada_carregada_pelo_app_tem_campos_essenciais():
+    from pathlib import Path
+    base = Path("coleta/base_consolidada_com_caixa.csv")
+    assert base.exists(), "O arquivo apontado pelo app.py não existe no repositório."
+    df = pd.read_csv(base, encoding="utf-8-sig", dtype=str).fillna("")
+    obrigatorias = {"Site_Origem", "Estado", "Municipio", "Link", "Codigo_Imovel"}
+    assert obrigatorias.issubset(df.columns)
+    assert len(df) > 0
+    estados = df["Estado"].str.strip().ne("")
+    municipios = df["Municipio"].str.strip().ne("")
+    links = df["Link"].str.strip().str.startswith(("http://", "https://"))
+    print({
+        "total_registros": len(df),
+        "fontes": df["Site_Origem"].value_counts().to_dict(),
+        "com_uf": int(estados.sum()),
+        "com_municipio": int(municipios.sum()),
+        "com_link_http": int(links.sum()),
+        "localizacao_completa_pct": round((estados & municipios).mean() * 100, 2),
+        "link_http_pct": round(links.mean() * 100, 2),
+        "classificacao": df["Classificacao"].value_counts().to_dict() if "Classificacao" in df else {},
+    })
