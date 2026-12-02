@@ -102,8 +102,12 @@ def geocodificar(endereco_completo: str, cache: dict, consultas: list[str] | Non
     consultas = consultas or [endereco_completo]
     consultas = list(dict.fromkeys(x.strip() for x in consultas if x and x.strip()))
     chave_cache = "geo:osm:v3:" + "|".join(_chave(x) for x in consultas)
-    if chave_cache in cache:
+    if chave_cache in cache and cache[chave_cache] is not None:
         return cache[chave_cache]
+    # Resultado negativo antigo não deve impedir novas tentativas após
+    # correções no geocodificador ou recuperação do serviço externo.
+    if chave_cache in cache and cache[chave_cache] is None:
+        cache.pop(chave_cache, None)
 
     api_key = _geoapify_api_key()
     melhor = None
