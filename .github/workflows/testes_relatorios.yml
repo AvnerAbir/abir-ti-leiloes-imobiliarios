@@ -75,3 +75,15 @@ jobs:
           assert "35.449,37" in texto_docx and "Consulta ao IBGE" in texto_docx, "Word não incorporou indicador real/data da consulta"
           print("RELATÓRIOS REAIS: HTML e DOCX gerados com indicador IBGE e data da consulta.")
           PY
+      - name: Verificar disponibilidade pública do Streamlit
+        run: |
+          python - <<'PY'
+          import requests
+          base = "https://abir-ti-leiloes-imobiliarios-dt2e5dm7ftryzzsv8w32uh.streamlit.app"
+          health = requests.get(base + "/_stcore/health", timeout=(10, 60))
+          print("Health Streamlit:", health.status_code, health.text[:300])
+          health.raise_for_status()
+          pagina = requests.get(base, timeout=(10, 60))
+          print("Página pública:", pagina.status_code, "bytes:", len(pagina.content))
+          pagina.raise_for_status()
+          PY
