@@ -311,51 +311,111 @@ def formatar_numero(valor, casas=2):
     return f"{valor:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def _sombrear_celula_ibge(celula, cor):
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    propriedades = celula._tc.get_or_add_tcPr()
+    sombreado = OxmlElement("w:shd")
+    sombreado.set(qn("w:fill"), cor)
+    propriedades.append(sombreado)
+
+
 def adicionar_indicadores_economicos(doc, imovel, cache):
+    """Apresenta os indicadores IBGE em tabela visual; nunca estima campos ausentes."""
     doc.add_heading("Inteligência econômica municipal", level=3)
     municipio = str(imovel.get("Municipio", "")).strip()
     uf = obter_uf(imovel.get("Estado", ""))
     if not municipio or not uf:
-        doc.add_paragraph("Indicadores econômicos indisponíveis: município ou UF não identificado corretamente.")
+        doc.add_paragraph("📍 Indicadores indisponíveis: município ou UF não identificado.")
         return
-    doc.add_paragraph(f"Município: {municipio}/{uf}")
+
+    codigo = None
+    pib = per_capita = None
+    erros = []
     try:
         codigo = localizar_municipio(municipio, uf, cache)
-        if not codigo:
-            doc.add_paragraph(f"Não foi possível localizar {municipio}/{uf} na base de localidades do IBGE.")
-            return
-        doc.add_paragraph(f"Código IBGE: {codigo}")
+    except Exception as erro:
+        erros.append("localidades")
+        print(f"AVISO - localidades IBGE: {erro}")
+
+    if codigo:
         try:
             pib = buscar_pib(codigo, cache)
-            if pib:
-                doc.add_paragraph(f"PIB municipal: R$ {formatar_numero(pib['pib_mil_reais'] / 1000)} milhões")
-                doc.add_paragraph(f"Ano de referência do PIB: {pib['ano']}")
-                info_cache = informacao_cache(f"ibge_pib_municipal:{codigo}")
-                if info_cache:
-                    aviso = " (cache anterior; atualização pendente)" if info_cache["vencido"] else ""
-                    doc.add_paragraph(f"Consulta ao IBGE: {info_cache['data']}{aviso}")
-                doc.add_paragraph("Fonte: IBGE, API de Agregados v3/SIDRA, tabela 5938, variável 37. Abrangência municipal; valores a preços correntes.")
-            else:
-                doc.add_paragraph("PIB municipal não disponível.")
         except Exception as erro:
-            doc.add_paragraph("Consulta do PIB municipal temporariamente indisponível.")
+            erros.append("PIB municipal")
             print(f"AVISO - PIB municipal IBGE: {erro}")
         try:
             per_capita = buscar_pib_per_capita(codigo, cache)
-            if per_capita:
-                doc.add_paragraph(f"PIB per capita: R$ {formatar_numero(per_capita['pib_per_capita'])}")
-                doc.add_paragraph(f"Ano de referência do PIB per capita: {per_capita['ano']}")
-                info_cache = informacao_cache(f"ibge_pib_per_capita:{codigo}")
-                if info_cache:
-                    aviso = " (cache anterior; atualização pendente)" if info_cache["vencido"] else ""
-                    doc.add_paragraph(f"Consulta ao IBGE: {info_cache['data']}{aviso}")
-                doc.add_paragraph("Fonte: IBGE, indicador 47001. Abrangência municipal; valor por habitante.")
-            else:
-                doc.add_paragraph("PIB per capita não disponível.")
         except Exception as erro:
-            doc.add_paragraph("Consulta do PIB per capita temporariamente indisponível.")
+            erros.append("PIB per capita")
             print(f"AVISO - PIB per capita IBGE: {erro}")
-        doc.add_paragraph("Observação: PIB municipal mede a produção econômica do território. PIB per capita é uma média por habitante e não representa a renda efetivamente recebida por cada morador.")
-    except Exception as erro:
-        doc.add_paragraph("Consulta econômica temporariamente indisponível. Nenhum valor foi estimado ou inventado.")
-        print(f"AVISO - consulta econômica IBGE: {erro}")
+
+    tabela = doc.add_table(rows=1, cols=4)
+    tabela.style = "Table Grid"
+    cabecalhos = ["", "Indicador", "Resultado", "Ano"]
+    for celula, titulo in zip(tabela.rows[0].cells, cabecalhos):
+        celula.text = titulo
+        _sombrear_celula_ibge(celula, "142B46")
+        for run in celula.paragraphs[0].runs:
+            run.bold = True
+            from docx.shared import RGBColor
+            run.font.color.rgb = RGBColor(255, 255, 255)
+
+    linhas = [
+        ("🏙️", "Município", f"{municipio}/{uf}", "—"),
+        ("🆔", "Código IBGE", codigo or "Não localizado", "—"),
+    ]
+    if pib:
+        linhas.append((
+            "💹", "PIB municipal",
+            "R$ " + formatar_numero(pib["pib_mil_reais"] / 1000) + " milhões",
+            pib.get("ano", "—")
+        ))
+    else:
+        linhas.append(("💹", "PIB municipal", "Indisponível", "—"))
+    if per_capita:
+        linhas.append((
+            "💰", "PIB per capita",
+            "R$ " + formatar_numero(per_capita["pib_per_capita"]),
+            per_capita.get("ano", "—")
+        ))
+    else:
+        linhas.append(("💰", "PIB per capita", "Indisponível", "—"))
+
+    for icone, indicador, valor, ano in linhas:
+        cells = tabela.add_row().cells
+        for cell, texto in zip(cells, (icone, indicador, valor, ano)):
+            cell.text = str(texto)
+        _sombrear_celula_ibge(cells[1], "EAF0F5")
+        for run in cells[1].paragraphs[0].runs:
+            run.bold = True
+
+    if codigo:
+        for rotulo, chave in (
+            ("PIB municipal", f"ibge_pib_municipal:{codigo}"),
+            ("PIB per capita", f"ibge_pib_per_capita:{codigo}"),
+        ):
+            info = informacao_cache(chave)
+            if info:
+                aviso = " — dado anterior mantido; atualização pendente" if info["vencido"] else ""
+                doc.add_paragraph(f"🗓️ Consulta ao IBGE ({rotulo}): {info['data']}{aviso}.")
+
+    doc.add_paragraph(
+        "Fonte: IBGE/SIDRA, tabela 5938, variável 37 (PIB municipal); "
+        "IBGE, indicador 47001 (PIB per capita). Abrangência municipal; "
+        "valores a preços correntes."
+    )
+    doc.add_paragraph(
+        "Observação: o PIB municipal mede a produção econômica do território. "
+        "O PIB per capita é uma média por habitante e não representa a renda "
+        "efetivamente recebida por cada morador."
+    )
+    if erros:
+        doc.add_paragraph(
+            "Consulta temporariamente indisponível para: " + ", ".join(erros)
+            + ". Os valores ausentes não foram estimados."
+        )
+    elif not codigo:
+        doc.add_paragraph(
+            f"Não foi possível localizar {municipio}/{uf} na base de localidades do IBGE."
+        )
