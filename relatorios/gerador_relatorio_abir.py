@@ -548,6 +548,60 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
 
     cache = _cache_ler()
     cache_economico = {}
+    cache_criminalidade = {}
+
+    def adicionar_resumo_criminalidade(doc, row):
+        municipio = _texto(row.get("Municipio"))
+        uf = _texto(row.get("Estado"))
+        chave = (municipio.casefold(), uf.casefold())
+        if chave not in cache_criminalidade:
+            try:
+                from relatorios.inteligencia_criminalidade import obter_indicador_criminalidade
+                cache_criminalidade[chave] = obter_indicador_criminalidade(municipio, uf)
+            except Exception as exc:
+                cache_criminalidade[chave] = {
+                    "status": "indisponivel",
+                    "mensagem": f"Consulta indisponível ({type(exc).__name__})."
+                }
+        dado = cache_criminalidade[chave]
+        doc.add_heading("🛡️ Segurança pública e violência letal", level=3)
+        tabela = doc.add_table(rows=0, cols=2)
+        _formatar_tabela(tabela, [5.0, 12.0])
+        if dado.get("status") == "ok":
+            taxa = dado.get("taxa_por_100_mil")
+            taxa_txt = f"{taxa:.1f}".replace(".", ",") if taxa is not None else "Não disponível"
+            quantidade = dado.get("homicidios_registrados")
+            quantidade_txt = str(int(quantidade)) if quantidade is not None else "Não disponível"
+            linhas = [
+                ("🛡️ Classificação analítica ABIR TI", dado.get("classificacao", "Indisponível")),
+                ("⚠️ Taxa de homicídios", f"{taxa_txt} por 100 mil habitantes"),
+                ("📊 Homicídios registrados", quantidade_txt),
+                ("📅 Ano de referência", str(dado.get("ano", "—"))),
+            ]
+            for rotulo, valor in linhas:
+                cells = tabela.add_row().cells
+                cells[0].text, cells[1].text = rotulo, valor
+                _pintar_celula(cells[0], "EAF0F5")
+                cells[0].paragraphs[0].runs[0].bold = True
+            doc.add_paragraph(
+                "Faixas analíticas ABIR TI (não oficiais): baixo até 10; médio acima de 10 até 30; "
+                "alto acima de 30 homicídios registrados por 100 mil habitantes. "
+                "O indicador mede violência letal municipal, não toda a criminalidade nem ocorrências no endereço."
+            )
+            fonte = doc.add_paragraph("Fonte: Ipea — Atlas da Violência, séries municipais 20 (taxa) e 328 (número); SIM/MS. ")
+            _adicionar_hyperlink(fonte, "Consultar Atlas da Violência", dado.get("url_fonte", "https://www.ipea.gov.br/atlasviolencia/"))
+            doc.add_paragraph(
+                "Consulta: " + str(dado.get("data_consulta", "—")) +
+                (". " + dado["aviso_atualizacao"] if dado.get("aviso_atualizacao") else "")
+            )
+        else:
+            cells = tabela.add_row().cells
+            cells[0].text = "📊 Indicador municipal"
+            cells[1].text = dado.get("mensagem", "Dados indisponíveis; classificação não atribuída.")
+            _pintar_celula(cells[0], "EAF0F5")
+            cells[0].paragraphs[0].runs[0].bold = True
+            doc.add_paragraph("Nenhuma classificação foi atribuída porque não há dado municipal válido disponível.")
+
     for i, row in enumerate(registros, 1):
         if i > 1:
             doc.add_page_break()
@@ -557,6 +611,7 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
         cabecalho.runs[0].font.color.rgb = RGBColor(20, 43, 70)
 
         adicionar_indicadores_economicos(doc, row, cache_economico)
+        adicionar_resumo_criminalidade(doc, row)
         adicionar_indicadores_territoriais(doc, row)
 
         doc.add_heading("Dados do imóvel", level=3)
