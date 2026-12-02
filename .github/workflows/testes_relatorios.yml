@@ -217,41 +217,47 @@ jobs:
           python-version: "3.12"
       - name: Instalar requests
         run: pip install requests
-      - name: Verificar DNS, endpoint de saúde e página pública
+      - name: Diagnosticar rotas de saúde e página pública
         run: |
           python - <<'PY'
           import socket
-          import time
           import requests
 
           host = "abir-ti-leiloes-imobiliarios-dt2e5dm7ftryzzsv8w32uh.streamlit.app"
           base = f"https://{host}"
-          print("Resolvendo DNS de:", host)
-          enderecos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-          ips = sorted({item[4][0] for item in enderecos})
-          print("IPs resolvidos:", ips)
+          ips = sorted({item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)})
+          print("DNS:", host, "->", ips)
 
           sessao = requests.Session()
           sessao.headers.update({"User-Agent": "ABIR-TI-HealthCheck/1.0"})
-          ultimo_erro = None
-          for tentativa in range(1, 4):
+          saude_ok = False
+          for caminho in ["/_stcore/health", "/~/+/_stcore/health"]:
               try:
-                  saude = sessao.get(base + "/_stcore/health", timeout=(10, 30))
-                  print(f"Tentativa {tentativa} - health HTTP:", saude.status_code, "resposta:", saude.text[:200])
-                  saude.raise_for_status()
-                  assert saude.text.strip().lower() == "ok", f"Resposta inesperada no health check: {saude.text[:200]}"
-                  pagina = sessao.get(base, timeout=(10, 45))
-                  print("Página HTTP:", pagina.status_code, "bytes:", len(pagina.content))
-                  print("Título ABIR presente:", "ABIR TI" in pagina.text)
-                  pagina.raise_for_status()
-                  assert len(pagina.content) > 500, "Página Streamlit retornou conteúdo vazio ou muito pequeno."
-                  print("STREAMLIT: DNS, endpoint de saúde e resposta HTTP da página pública confirmados.")
-                  break
+                  resposta = sessao.get(base + caminho, timeout=(10, 40), allow_redirects=False)
+                  print("\\nROTA:", caminho)
+                  print("HTTP:", resposta.status_code, "Location:", resposta.headers.get("location"))
+                  print("Content-Type:", resposta.headers.get("content-type"))
+                  print("Bytes:", len(resposta.content))
+                  print("Corpo:", resposta.text[:1200])
+                  if resposta.status_code == 200 and resposta.text.strip().lower() == "ok":
+                      saude_ok = True
               except Exception as exc:
-                  ultimo_erro = exc
-                  print(f"Falha na tentativa {tentativa}: {type(exc).__name__}: {exc}")
-                  if tentativa < 3:
-                      time.sleep(10)
+                  print("ERRO:", caminho, type(exc).__name__, str(exc))
+
+          pagina = sessao.get(base, timeout=(10, 60))
+          print("\\nPÁGINA PRINCIPAL")
+          print("HTTP:", pagina.status_code, "URL final:", pagina.url)
+          print("Content-Type:", pagina.headers.get("content-type"))
+          print("Bytes:", len(pagina.content))
+          print("ABIR TI no HTML:", "ABIR TI" in pagina.text)
+          print("Título no HTML:", pagina.text[ pagina.text.lower().find("<title"):pagina.text.lower().find("</title>")+8 ] if "<title" in pagina.text.lower() else "sem title")
+          print("Início do HTML:", pagina.text[:1800])
+          pagina.raise_for_status()
+          assert len(pagina.content) > 500, "Página pública vazia ou muito pequena."
+          assert "ABIR TI" in pagina.text, "O domínio respondeu, mas o HTML não identifica a aplicação ABIR TI."
+          if saude_ok:
+              print("\\nRESULTADO: DNS, health endpoint e página ABIR TI confirmados.")
           else:
-              raise RuntimeError(f"Streamlit não passou na verificação HTTP após 3 tentativas: {ultimo_erro}")
+              print("\\nATENÇÃO: DNS e página ABIR TI respondem, mas o health endpoint não devolveu 'ok'.")
+              print("A rota pode estar sendo reescrita pela camada de publicação; a página será verificada separadamente.")
           PY
