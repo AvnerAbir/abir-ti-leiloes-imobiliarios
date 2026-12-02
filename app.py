@@ -110,7 +110,9 @@ st.markdown("""
 
 
 .stButton > button,
-.stDownloadButton > button {
+.stDownloadButton > button,
+button[data-testid="stBaseButton-primary"],
+button[data-testid="stBaseButton-secondary"] {
     background-color: #006B70 !important;
     color: #FFFFFF !important;
     border: 1px solid #006B70 !important;
@@ -119,14 +121,18 @@ st.markdown("""
 }
 
 .stButton > button:hover,
-.stDownloadButton > button:hover {
+.stDownloadButton > button:hover,
+button[data-testid="stBaseButton-primary"]:hover,
+button[data-testid="stBaseButton-secondary"]:hover {
     background-color: #004F54 !important;
     color: #FFFFFF !important;
     border-color: #004F54 !important;
 }
 
 .stButton > button:focus,
-.stDownloadButton > button:focus {
+.stDownloadButton > button:focus,
+button[data-testid="stBaseButton-primary"]:focus,
+button[data-testid="stBaseButton-secondary"]:focus {
     box-shadow: 0 0 0 2px #80B8BA !important;
 }
 footer {
@@ -1086,6 +1092,7 @@ else:
             st.caption("Equipamentos e serviços próximos serão pesquisados quando houver endereço ou bairro localizável. Segurança pública e Defesa Civil permanecem como estatísticas municipais.")
         if st.button(
             "Gerar relatório Word", key="gerar_relatorio_abir_v2",
+            type="primary",
             use_container_width=True
         ):
             if quantidade_selecionada == 0:
@@ -1133,6 +1140,7 @@ else:
         if st.button(
             "Gerar relatório HTML",
             key="gerar_relatorio_html_abir_v1",
+            type="primary",
             use_container_width=True
         ):
             if quantidade_selecionada == 0:
@@ -1151,6 +1159,7 @@ else:
                     st.success("Relatório HTML gerado.")
                 except Exception as exc:
                     st.error(f"Não foi possível gerar o relatório HTML: {type(exc).__name__}: {exc}")
+                    st.exception(exc)
 
         arquivo_html_atual = st.session_state.get("abir_html_gerado")
         if arquivo_html_atual:
