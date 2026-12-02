@@ -1084,6 +1084,43 @@ else:
 
 
     # ------------------------------------------------------
+    # RELATÓRIO HTML — fluxo independente e leve
+    # ------------------------------------------------------
+    st.divider()
+    with st.expander("🌐 Relatório HTML — modelo analítico ABIR TI", expanded=False):
+        st.caption(
+            "Geração rápida a partir dos imóveis selecionados. "
+            "Não executa consultas geográficas externas; inclui links para anúncio e mapa."
+        )
+        if st.button(
+            "Gerar relatório HTML",
+            key="gerar_relatorio_html_abir_v1",
+            use_container_width=True
+        ):
+            if quantidade_selecionada == 0:
+                st.warning("Selecione pelo menos um imóvel nas caixas de seleção.")
+            elif quantidade_selecionada > 100:
+                st.warning("O limite é de 100 imóveis por relatório.")
+            else:
+                try:
+                    from relatorios.gerador_relatorio_html import gerar_relatorio_html
+                    with st.spinner("Montando o relatório HTML..."):
+                        arquivo_html = gerar_relatorio_html(dados_selecionados)
+                    if not arquivo_html or "<!doctype html>" not in arquivo_html[:100].lower():
+                        raise RuntimeError("O gerador não retornou um HTML válido.")
+                    st.success("Relatório HTML gerado.")
+                    st.download_button(
+                        "📥 Baixar relatório HTML",
+                        data=arquivo_html.encode("utf-8"),
+                        file_name="relatorio_inteligencia_abir.html",
+                        mime="text/html",
+                        key="download_relatorio_html_abir_v1",
+                        use_container_width=True
+                    )
+                except Exception as exc:
+                    st.error(f"Não foi possível gerar o relatório HTML: {type(exc).__name__}: {exc}")
+
+    # ------------------------------------------------------
     # FICHA COMPLETA
     # ------------------------------------------------------
 
