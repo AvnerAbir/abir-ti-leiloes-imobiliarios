@@ -36,13 +36,22 @@ def sample_df():
 
 
 
-def test_ibge_cache_is_reused_for_thirty_days_and_expires(monkeypatch):
-    chave = "teste_cache_30_dias_abir"
-    ibge._CACHE_IBGE.pop(chave, None)
+def test_ibge_cache_persists_for_ninety_days_and_expires(monkeypatch, tmp_path):
+    chave = "teste_cache_90_dias_abir"
     agora = [1_000_000.0]
     monkeypatch.setattr(ibge.time, "time", lambda: agora[0])
+    monkeypatch.setattr(ibge, "CACHE_ARQUIVO", tmp_path / "cache_ibge.json")
+    monkeypatch.setattr(ibge, "_CACHE_CARREGADO", True)
+    ibge._CACHE_IBGE.clear()
     ibge._cache_salvar(chave, {"valor": 123}, {})
     assert ibge._cache_obter(chave, {}) == {"valor": 123}
+    assert ibge.CACHE_ARQUIVO.exists()
+
+    # Simula reinicialização do processo: o valor precisa ser relido do disco.
+    ibge._CACHE_IBGE.clear()
+    monkeypatch.setattr(ibge, "_CACHE_CARREGADO", False)
+    assert ibge._cache_obter(chave, {}) == {"valor": 123}
+
     agora[0] += ibge.CACHE_TTL_SEGUNDOS - 1
     assert ibge._cache_obter(chave, {}) == {"valor": 123}
     agora[0] += 2
