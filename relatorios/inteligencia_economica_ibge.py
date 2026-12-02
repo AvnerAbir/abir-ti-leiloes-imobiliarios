@@ -6,14 +6,18 @@ import unicodedata
 import requests
 
 URL_LOCALIDADES = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios"
-URL_SIDRA = "https://apisidra.ibge.gov.br/values/t/5938"
+# A API legada apisidra.ibge.gov.br passou a apresentar desafio Cloudflare
+# para clientes automatizados em 2026. A API oficial de Agregados v3 fornece
+# os mesmos dados SIDRA e é servida pelo domínio servicodados.ibge.gov.br.
+URL_AGREGADOS = "https://servicodados.ibge.gov.br/api/v3/agregados"
 URL_INDICADORES = "https://servicodados.ibge.gov.br/api/v1/pesquisas/indicadores"
+HEADERS = {"Accept": "application/json", "User-Agent": "ABIR-TI/1.0"}
 
 
 def normalizar(valor):
     texto = unicodedata.normalize("NFKD", str(valor or ""))
     texto = "".join(c for c in texto if not unicodedata.combining(c))
-    return re.sub(r"\s+", " ", texto).strip().casefold()
+    return re.sub(r"\\s+", " ", texto).strip().casefold()
 
 
 def obter_uf(estado):
@@ -35,7 +39,10 @@ def localizar_municipio(municipio, uf, cache):
     chave = f"ibge_municipio:{normalizar(municipio)}:{uf}"
     if chave in cache:
         return cache[chave]
-    resposta = requests.get(URL_LOCALIDADES, params={"nome": municipio}, timeout=(5, 15))
+    resposta = requests.get(
+        URL_LOCALIDADES, params={"nome": municipio},
+        headers=HEADERS, timeout=(5, 20)
+    )
     resposta.raise_for_status()
     for item in resposta.json():
         regiao = item.get("microrregiao") or {}
@@ -50,41 +57,65 @@ def localizar_municipio(municipio, uf, cache):
     return None
 
 
+def _numero_ibge(valor):
+    texto = str(valor or "").strip()
+    if texto in ("", "-", "..", "...", "X"):
+        return None
+    # A API pode apresentar decimal com ponto (padrão internacional) ou
+    # decimal com vírgula. Só remove separador de milhar no segundo caso.
+    if "," in texto:
+        texto = texto.replace(".", "").replace(",", ".")
+    return float(texto)
+
+
 def buscar_pib(codigo, cache):
+    """Consulta o PIB municipal na tabela 5938, variável 37 (mil reais)."""
     chave = f"ibge_pib_municipal:{codigo}"
     if chave in cache:
         return cache[chave]
-    resposta = requests.get(f"{URL_SIDRA}/n6/{codigo}/v/37/p/last", timeout=(2, 3))
+
+    url = f"{URL_AGREGADOS}/5938/periodos/-1/variaveis/37"
+    resposta = requests.get(
+        url,
+        params={"localidades": f"N6[{codigo}]", "view": "flat"},
+        headers=HEADERS,
+        timeout=(5, 25)
+    )
     resposta.raise_for_status()
     dados = resposta.json()
     resultado = None
-    for item in dados[1:]:
-        valor = str(item.get("V", "")).strip()
-        if valor in ("", "-", "..", "...", "X"):
+
+    # Em view=flat, o primeiro objeto contém os metadados/cabeçalhos;
+    # os seguintes são observações. A coluna V contém o valor.
+    linhas = dados[1:] if isinstance(dados, list) else []
+    for item in linhas:
+        valor = _numero_ibge(item.get("V"))
+        if valor is None:
             continue
-        ano = next((str(v) for v in item.values() if re.fullmatch(r"20\d{2}", str(v))), "Não identificado")
-        numero = float(valor.replace(".", "").replace(",", "."))
-        resultado = {"ano": ano, "pib_mil_reais": numero}
+        ano = next(
+            (str(v) for v in item.values()
+             if re.fullmatch(r"20\\d{2}", str(v))),
+            "Não identificado"
+        )
+        resultado = {"ano": ano, "pib_mil_reais": valor}
         break
+
     cache[chave] = resultado
     return resultado
 
 
 def buscar_pib_per_capita(codigo, cache):
+    """Consulta o indicador IBGE 47001, cuja localidade usa seis dígitos."""
     chave = f"ibge_pib_per_capita:{codigo}"
     if chave in cache:
         return cache[chave]
 
-    # A API de Pesquisas do IBGE (indicador 47001) usa os seis primeiros
-    # dígitos do código municipal de sete dígitos retornado pela API Localidades.
-    # Ex.: Feira de Santana/BA: 2910800 -> 291080.
-    # Atenção: o SIDRA (PIB total) continua recebendo os sete dígitos.
+    # A API de Pesquisas identifica municípios pelos seis primeiros dígitos
+    # do código de sete dígitos da API Localidades (ex.: 2910800 -> 291080).
     codigo_api = str(codigo).strip().zfill(7)[:6]
     url = f"{URL_INDICADORES}/47001/resultados/{codigo_api}"
     resposta = requests.get(
-        url,
-        headers={"Accept": "application/json", "User-Agent": "ABIR-TI/1.0"},
-        timeout=(2, 3)
+        url, headers=HEADERS, timeout=(5, 20)
     )
     resposta.raise_for_status()
     dados = resposta.json()
@@ -94,33 +125,32 @@ def buscar_pib_per_capita(codigo, cache):
         if str(indicador.get("id")) != "47001":
             continue
         for serie in indicador.get("res", []):
-            if str(serie.get("localidade", "")) != codigo_api:
+            localidade = serie.get("localidade", "")
+            if isinstance(localidade, dict):
+                localidade = localidade.get("id") or localidade.get("codigo") or ""
+            if str(localidade) != codigo_api:
                 continue
             valores = serie.get("res", {})
             if not isinstance(valores, dict):
                 continue
             anos_validos = sorted(
                 (ano for ano, valor in valores.items()
-                 if re.fullmatch(r"20\d{2}", str(ano))
+                 if re.fullmatch(r"20\\d{2}", str(ano))
                  and str(valor).strip() not in ("", "-", "..", "...", "X")),
                 reverse=True
             )
             if anos_validos:
                 ano = anos_validos[0]
-                valor_bruto = str(valores[ano]).strip()
-                # A API de Pesquisas do IBGE retorna valores numéricos com ponto decimal.
-                # Só aplicar a conversão brasileira quando houver vírgula.
-                if "," in valor_bruto:
-                    valor = float(valor_bruto.replace(".", "").replace(",", "."))
-                else:
-                    valor = float(valor_bruto)
-                resultado = {"ano": ano, "pib_per_capita": valor}
-                break
+                valor = _numero_ibge(valores[ano])
+                if valor is not None:
+                    resultado = {"ano": ano, "pib_per_capita": valor}
+                    break
         if resultado:
             break
 
     cache[chave] = resultado
     return resultado
+
 
 def formatar_numero(valor, casas=2):
     return f"{valor:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
@@ -145,7 +175,7 @@ def adicionar_indicadores_economicos(doc, imovel, cache):
             if pib:
                 doc.add_paragraph(f"PIB municipal: R$ {formatar_numero(pib['pib_mil_reais'] / 1000)} milhões")
                 doc.add_paragraph(f"Ano de referência do PIB: {pib['ano']}")
-                doc.add_paragraph("Fonte: IBGE/SIDRA, tabela 5938, variável 37. Abrangência municipal; valores a preços correntes.")
+                doc.add_paragraph("Fonte: IBGE, API de Agregados v3/SIDRA, tabela 5938, variável 37. Abrangência municipal; valores a preços correntes.")
             else:
                 doc.add_paragraph("PIB municipal não disponível.")
         except Exception as erro:
