@@ -182,6 +182,12 @@ jobs:
           print("PIB per capita:", per_capita)
           valor_formatado = f"{per_capita['pib_per_capita']:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
           print("Valor formatado para conferência:", valor_formatado)
+          from relatorios.inteligencia_criminalidade import obter_indicador_criminalidade
+          indicador_crime = obter_indicador_criminalidade("Feira de Santana", "BA")
+          assert indicador_crime.get("status") == "ok", indicador_crime
+          assert indicador_crime.get("homicidios_registrados") is not None, indicador_crime
+          quantidade_crimes = str(int(indicador_crime["homicidios_registrados"]))
+          print("Indicador criminalidade ao vivo:", indicador_crime)
           import io
           import zipfile
           import pandas as pd
@@ -199,11 +205,13 @@ jobs:
           }])
           html = gerar_relatorio_html(amostra)
           assert valor_formatado in html and "Consultado em" in html, "HTML não incorporou o PIB per capita real e a data da consulta"
+          assert "Panorama de violência letal" in html and "Homicídios registrados" in html and quantidade_crimes in html, "HTML não incorporou o resumo criminal municipal com quantidade real"
           docx = word.gerar_relatorio(amostra, consultar_geografia=False)
           with zipfile.ZipFile(io.BytesIO(docx)) as arquivo:
               texto_docx = arquivo.read("word/document.xml").decode("utf-8")
           assert valor_formatado in texto_docx and "Consulta ao IBGE" in texto_docx, "Word não incorporou o PIB per capita real e a data da consulta"
-          print("RELATÓRIOS REAIS: HTML e DOCX gerados com indicador IBGE e data da consulta.")
+          assert "Segurança pública e violência letal" in texto_docx and "Homicídios registrados" in texto_docx and quantidade_crimes in texto_docx, "Word não incorporou o resumo criminal municipal com quantidade real"
+          print("RELATÓRIOS REAIS: HTML e DOCX gerados com IBGE e criminalidade municipal reais.")
           PY
 
   validar_streamlit:
