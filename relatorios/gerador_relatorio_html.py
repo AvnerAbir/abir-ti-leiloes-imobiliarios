@@ -1,7 +1,8 @@
 """Relatório HTML leve do ABIR TI, inspirado na arquitetura navegável do modelo PETRO.
 
-Não faz consultas externas: usa somente os dados já selecionados no painel.
-Mapas e anúncios são links externos, evitando chamadas demoradas durante a geração.
+Usa os imóveis selecionados e consulta indicadores econômicos municipais no IBGE.
+Não executa geocodificação nem pesquisa de equipamentos no entorno.
+Mapas e anúncios são links externos, evitando consultas cartográficas demoradas.
 """
 from __future__ import annotations
 
@@ -65,7 +66,7 @@ def gerar_relatorio_html(df):
         p1 = _num(row.get("Valor_Primeira_Praca"))
         p2 = _num(row.get("Valor_Segunda_Praca"))
         lance = _num(row.get("Lance_Inicial"))
-        ref = lance if lance is not None else (p1 if p1 is not None else p2)
+        ref = lance if lance is not None and lance > 0 else (p1 if p1 is not None and p1 > 0 else p2)
         if av is not None and av > 0:
             avaliados.append(av)
             if ref is not None:
@@ -264,8 +265,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:35px}
 <p class="muted">O preço de referência prioriza lance inicial; na ausência, usa 1ª praça e depois 2ª praça. O deságio é uma comparação aritmética com a avaliação informada, não uma avaliação independente ou garantia de economia.</p>
 </div></section>
 <section class="section" id="economia"><h2>3. Inteligência econômica municipal</h2>""" + ("".join(economicos) if economicos else '<p class="muted">Indicadores econômicos municipais não disponíveis para os municípios selecionados.</p>') + """</section>
-<section class="section" id="distribuicao"><h2>3. Distribuição territorial</h2><div class="panel"><h3>Imóveis por UF</h3>""" + bar_rows(ufs) + """</div></section>
-<section class="section" id="fontes"><h2>4. Fontes consultadas</h2><div class="panel">""" + bar_rows(fontes) + """</div></section>
-<section class="section" id="dossies"><h2>5. Dossiês individuais</h2>""" + ("".join(fichas) if fichas else '<p class="muted">Nenhum imóvel selecionado.</p>') + """</section>
+<section class="section" id="distribuicao"><h2>4. Distribuição territorial</h2><div class="panel"><h3>Imóveis por UF</h3>""" + bar_rows(ufs) + """</div></section>
+<section class="section" id="fontes"><h2>5. Distribuição por portal de origem</h2><div class="panel">""" + bar_rows(fontes) + """</div></section>
+<section class="section" id="dossies"><h2>6. Dossiês individuais</h2>""" + ("".join(fichas) if fichas else '<p class="muted">Nenhum imóvel selecionado.</p>') + """</section>
 <footer>ABIR TI · Relatório gerado automaticamente a partir dos registros selecionados.<br>Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Confirme edital, matrícula, débitos, ocupação e condições do imóvel diretamente nas fontes oficiais.</footer>
 </main></body></html>"""
