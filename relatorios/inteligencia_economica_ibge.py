@@ -76,8 +76,9 @@ def buscar_pib_per_capita(codigo, cache):
         return cache[chave]
 
     # API de Pesquisas do IBGE: indicador 47001 (PIB per capita).
-    # O código de localidade usado aqui tem seis dígitos, sem o DV.
-    codigo_api = str(codigo).zfill(7)[:6]
+    # A API de Pesquisas do IBGE usa o código municipal completo de
+    # sete dígitos (ex.: Feira de Santana/BA = 2910800).
+    codigo_api = str(codigo).strip().zfill(7)
     url = f"{URL_INDICADORES}/47001/resultados/{codigo_api}"
     resposta = requests.get(
         url,
