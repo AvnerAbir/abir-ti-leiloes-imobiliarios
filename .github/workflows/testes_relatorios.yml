@@ -32,23 +32,22 @@ jobs:
       - name: Verificar APIs oficiais do IBGE em tempo real
         run: |
           python - <<'PY'
-          import requests
-          base = "https://servicodados.ibge.gov.br/api"
-          headers = {"Accept": "application/json", "User-Agent": "ABIR-TI-tests/1.0"}
-          checks = {
-              "localidades": f"{base}/v1/localidades/municipios?nome=Feira%20de%20Santana",
-              "pib_sidra": f"{base}/v3/agregados/5938/periodos/-1/variaveis/37?localidades=N6%5B2910800%5D&view=flat",
-              "pib_per_capita_7_digitos": f"{base}/v1/pesquisas/-/indicadores/47001/resultados/2910800",
-              "pib_per_capita_6_digitos": f"{base}/v1/pesquisas/-/indicadores/47001/resultados/29108",
-          }
-          for nome, url in checks.items():
-              try:
-                  response = requests.get(url, headers=headers, timeout=(10, 30))
-                  print(f"{nome}: HTTP {response.status_code}; bytes={len(response.content)}")
-                  response.raise_for_status()
-                  payload = response.json()
-                  print(f"{nome}: tipo={type(payload).__name__}; amostra={str(payload)[:700]}")
-              except Exception as exc:
-                  print(f"{nome}: FALHA {type(exc).__name__}: {exc}")
-                  raise
+          import tempfile
+          from pathlib import Path
+          from relatorios import inteligencia_economica_ibge as ibge
+          ibge.CACHE_ARQUIVO = Path(tempfile.gettempdir()) / "abir_ibge_smoke_test.json"
+          ibge._CACHE_CARREGADO = False
+          ibge._CACHE_IBGE.clear()
+          cache = {}
+          codigo = ibge.localizar_municipio("Feira de Santana", "BA", cache)
+          assert codigo == "2910800", f"Código municipal inesperado: {codigo!r}"
+          pib = ibge.buscar_pib(codigo, cache)
+          per_capita = ibge.buscar_pib_per_capita(codigo, cache)
+          assert pib and pib.get("ano") and pib.get("pib_mil_reais", 0) > 0, pib
+          assert per_capita and per_capita.get("ano") and per_capita.get("pib_per_capita", 0) > 0, per_capita
+          print("IBGE AO VIVO - Feira de Santana/BA")
+          print("Código:", codigo)
+          print("PIB municipal:", pib)
+          print("PIB per capita:", per_capita)
+          print("Resultado: APIs oficiais acessíveis e dados interpretados pelo módulo ABIR TI.")
           PY
