@@ -284,10 +284,11 @@ def gerar_relatorio_html(df):
             danos_txt = ""
             if grupo["tem_danos"] and grupo["danos"] > 0:
                 danos_txt = " Danos materiais informados (soma dos registros): " + _money(grupo["danos"]) + "."
+            impactos_txt = resumo_impactos + danos_txt
             linhas.append(
                 "<li><b>" + _e(tipo) + ":</b> " + str(grupo["registros"])
                 + " registro(s), nos anos " + _e(anos_txt) + "; " + _e(recorrencia) + "."
-                + _e(resumo_impactos + danos_txt) + "</li>"
+                + (escape(impactos_txt, quote=True) if impactos_txt else "") + "</li>"
             )
 
         return (
@@ -312,8 +313,10 @@ def gerar_relatorio_html(df):
                 for item in registros:
                     ocorr = item.get("total_ocorrencias")
                     vit = item.get("total_vitimas")
-                    ocorr_txt = "não informado" if ocorr is None else f"{float(ocorr):,.0f}".replace(",", ".")
-                    vit_txt = "não informado" if vit is None else f"{float(vit):,.0f}".replace(",", ".")
+                    valor_ocorr = _num(ocorr)
+                    valor_vit = _num(vit)
+                    ocorr_txt = "não informado" if valor_ocorr is None else f"{valor_ocorr:,.0f}".replace(",", ".")
+                    vit_txt = "não informado" if valor_vit is None else f"{valor_vit:,.0f}".replace(",", ".")
                     linhas_sinesp += "<li>" + _e(item.get("periodo")) + " — " + _e(item.get("evento")) + ": " + ocorr_txt + " ocorrências; " + vit_txt + " vítimas</li>"
                 linhas_sinesp += "</ul><small>Fonte: MJSP/SINESP VDE — <a href='https://www.gov.br/mj/pt-br/assuntos/sua-seguranca/seguranca-publica/estatistica/download/dnsp-base-de-dados' target='_blank' rel='noopener'>consultar base oficial</a>.</small></div>"
             return (
@@ -363,12 +366,12 @@ def gerar_relatorio_html(df):
     fichas = []
     ultima_cidade = None
     for index, row in enumerate(records, 1):
-        cidade_atual = (municipio if (municipio := _txt(row.get("Municipio"))) else "Município não informado", _txt(row.get("Estado")))
-        if cidade_atual != ultima_cidade:
-            fichas.append("<section class='city-group'><h3>📍 " + _e(cidade_atual[0]) + "/" + _e(cidade_atual[1]) + "</h3></section>")
-            ultima_cidade = cidade_atual
         municipio = _txt(row.get("Municipio"))
         estado = _txt(row.get("Estado"))
+        cidade_atual = (municipio, estado)
+        if cidade_atual != ultima_cidade:
+            fichas.append("<div class='city-group'><h3>📍 " + _e(municipio) + "/" + _e(estado) + "</h3></div>")
+            ultima_cidade = cidade_atual
         endereco = ", ".join(
             value for value in [
                 _txt(row.get("Endereco")), _txt(row.get("Bairro")),
