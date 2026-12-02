@@ -78,6 +78,7 @@ def test_localizar_municipio_uses_seven_digit_ibge_code(monkeypatch):
     assert ibge.localizar_municipio("Feira de Santana", "BA", cache) == "2910800"
     assert ibge.localizar_municipio("Feira de Santana", "BA", cache) == "2910800"
     assert get.call_count == 1
+    assert "/estados/29/municipios" in get.call_args.args[0]
 
 
 def test_pib_sidra_parses_value_and_year(monkeypatch):
