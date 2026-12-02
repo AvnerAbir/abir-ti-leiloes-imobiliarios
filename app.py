@@ -1054,26 +1054,32 @@ else:
             st.caption("Equipamentos e serviços próximos serão pesquisados quando houver endereço ou bairro localizável. Segurança pública e Defesa Civil permanecem como estatísticas municipais.")
         if st.button(
             "Gerar relatório Word", key="gerar_relatorio_abir_v2",
-            disabled=quantidade_selecionada == 0 or quantidade_selecionada > 100,
             use_container_width=True
         ):
-            try:
-                from relatorios.gerador_relatorio_abir import gerar_relatorio
-                with st.spinner("Gerando o relatório Word..."):
-                    arquivo_docx = gerar_relatorio(
-                        dados_selecionados, consultar_geografia=incluir_geografia,
-                        limite_geografia=10 if incluir_geografia else None
+            if quantidade_selecionada == 0:
+                st.warning("Selecione pelo menos um imóvel nas caixas de seleção dos resultados.")
+            elif quantidade_selecionada > 100:
+                st.warning("O limite é de 100 imóveis por relatório. Reduza a seleção e tente novamente.")
+            else:
+                try:
+                    from relatorios.gerador_relatorio_abir import gerar_relatorio
+                    with st.spinner("Gerando o relatório Word..."):
+                        arquivo_docx = gerar_relatorio(
+                            dados_selecionados, consultar_geografia=incluir_geografia,
+                            limite_geografia=10 if incluir_geografia else None
+                        )
+                    if not arquivo_docx:
+                        raise RuntimeError("O gerador não retornou um arquivo Word.")
+                    st.success("Relatório gerado com sucesso!")
+                    st.download_button(
+                        "📥 Baixar relatório Word", data=arquivo_docx,
+                        file_name="relatorio_inteligencia_abir.docx",
+                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        key="download_relatorio_abir_v2", use_container_width=True
                     )
-                st.success("Relatório gerado com sucesso!")
-                st.download_button(
-                    "📥 Baixar relatório Word", data=arquivo_docx,
-                    file_name="relatorio_inteligencia_abir.docx",
-                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    key="download_relatorio_abir_v2", use_container_width=True
-                )
-            except Exception as exc:
-                st.error(f"Não foi possível gerar o relatório: {type(exc).__name__}: {exc}")
-                st.exception(exc)
+                except Exception as exc:
+                    st.error(f"Não foi possível gerar o relatório: {type(exc).__name__}: {exc}")
+                    st.exception(exc)
     
 
 
