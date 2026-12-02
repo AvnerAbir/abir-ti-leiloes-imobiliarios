@@ -112,9 +112,12 @@ def test_html_handles_empty_dataframe(monkeypatch):
     assert "Imóveis selecionados" in out
 
 
-def test_word_docx_generation_without_geocoding():
-    from relatorios.gerador_relatorio_abir import gerar_relatorio
-    payload = gerar_relatorio(sample_df(), consultar_geografia=False)
+def test_word_docx_generation_without_geocoding(monkeypatch):
+    from relatorios import gerador_relatorio_abir as word
+    # O teste de geração é sintético: não deve depender de rede nem da base territorial.
+    monkeypatch.setattr(word, "adicionar_indicadores_economicos", lambda doc, row, cache: None)
+    monkeypatch.setattr(word, "adicionar_indicadores_territoriais", lambda doc, row: None)
+    payload = word.gerar_relatorio(sample_df(), consultar_geografia=False)
     assert isinstance(payload, bytes) and len(payload) > 1000
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         assert archive.testzip() is None
