@@ -595,6 +595,11 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
                             f"📌 {item.get('periodo')} — {item.get('evento')}: {ocorr} ocorrências; {vit} vítimas.",
                             style="List Bullet"
                         )
+                    fonte_sinesp = doc.add_paragraph("Fonte: MJSP/SINESP VDE — ")
+                    _adicionar_hyperlink(
+                        fonte_sinesp, "consultar base oficial",
+                        "https://www.gov.br/mj/pt-br/assuntos/sua-seguranca/seguranca-publica/estatistica/download/dnsp-base-de-dados"
+                    )
             except Exception:
                 pass
             doc.add_paragraph(
