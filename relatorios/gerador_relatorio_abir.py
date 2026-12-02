@@ -583,6 +583,20 @@ def gerar_relatorio(df, consultar_geografia: bool = True, limite_geografia: int 
                 cells[0].text, cells[1].text = rotulo, valor
                 _pintar_celula(cells[0], "EAF0F5")
                 cells[0].paragraphs[0].runs[0].bold = True
+            try:
+                from relatorios.inteligencia_territorial import consultar_municipio
+                seguranca, _desastres, _fontes = consultar_municipio(municipio, uf)
+                if seguranca is not None and not seguranca.empty:
+                    doc.add_paragraph("📋 Outros registros municipais disponíveis (SINESP):")
+                    for _, item in seguranca.sort_values("periodo", ascending=False).head(3).iterrows():
+                        ocorr = "não informado" if item.get("total_ocorrencias") is None else str(item.get("total_ocorrencias"))
+                        vit = "não informado" if item.get("total_vitimas") is None else str(item.get("total_vitimas"))
+                        doc.add_paragraph(
+                            f"📌 {item.get('periodo')} — {item.get('evento')}: {ocorr} ocorrências; {vit} vítimas.",
+                            style="List Bullet"
+                        )
+            except Exception:
+                pass
             doc.add_paragraph(
                 "Faixas analíticas ABIR TI (não oficiais): baixo até 10; médio acima de 10 até 30; "
                 "alto acima de 30 homicídios registrados por 100 mil habitantes. "
