@@ -407,7 +407,7 @@ estado_base = df["Estado"].astype(str).str.strip().str.upper()
 municipio_base = df["Municipio"].astype(str).str.strip()
 uf_invalida = ~estado_base.isin(ufs_validas_abir)
 municipio_vazio = municipio_base.eq("")
-municipio_numerico_sem_uf = uf_invalida & municipio_base.str.fullmatch(r"\\d+").fillna(False)
+municipio_numerico_sem_uf = uf_invalida & municipio_base.str.fullmatch(r"\d+").fillna(False)
 localizacao_invalida = uf_invalida | municipio_vazio
 
 df.loc[uf_invalida, "Estado"] = ""
