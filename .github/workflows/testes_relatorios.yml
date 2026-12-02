@@ -56,7 +56,7 @@ jobs:
           botao_word.click().run()
           assert not app.exception, [str(e.value) for e in app.exception]
           assert any("Relatório gerado com sucesso" in str(item.value) for item in app.success), "Clique do Word não gerou confirmação."
-          assert any(item.key == "download_relatorio_abir_v2" for item in app.button), "Download do Word não apareceu."
+          assert any(item.key == "download_relatorio_abir_v2" for item in app.download_button), "Download do Word não apareceu."
 
           botao_html = next((item for item in app.button if item.key == "gerar_relatorio_html_abir_v1"), None)
           if botao_html is None:
@@ -68,7 +68,7 @@ jobs:
           botao_html.click().run()
           assert not app.exception, [str(e.value) for e in app.exception]
           assert any("Relatório HTML gerado" in str(item.value) for item in app.success), "Clique do HTML não gerou confirmação."
-          assert any(item.key == "download_relatorio_html_abir_v2" for item in app.button), "Download do HTML não apareceu."
+          assert any(item.key == "download_relatorio_html_abir_v2" for item in app.download_button), "Download do HTML não apareceu."
           print("APPTEST: interface carregou, seleção de imóvel funcionou e os botões Word/HTML geraram os downloads sintéticos.")
           PY
       - name: Compilar todos os módulos
