@@ -7,6 +7,14 @@ import time
 import requests
 
 URL_LOCALIDADES = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios"
+# Códigos territoriais oficiais das UFs no IBGE; permitem limitar a busca
+# de municípios ao estado e evitar baixar a lista nacional a cada consulta.
+UF_IDS = {
+    "RO": 11, "AC": 12, "AM": 13, "RR": 14, "PA": 15, "AP": 16, "TO": 17,
+    "MA": 21, "PI": 22, "CE": 23, "RN": 24, "PB": 25, "PE": 26, "AL": 27,
+    "SE": 28, "BA": 29, "MG": 31, "ES": 32, "RJ": 33, "SP": 35, "PR": 41,
+    "SC": 42, "RS": 43, "MS": 50, "MT": 51, "GO": 52, "DF": 53,
+}
 # A API legada apisidra.ibge.gov.br passou a apresentar desafio Cloudflare
 # para clientes automatizados em 2026. A API oficial de Agregados v3 fornece
 # os mesmos dados SIDRA e é servida pelo domínio servicodados.ibge.gov.br.
@@ -148,9 +156,12 @@ def localizar_municipio(municipio, uf, cache):
     if valor_cache is not None:
         return valor_cache
     try:
+        url_localidades = (
+            f"https://servicodados.ibge.gov.br/api/v1/localidades/estados/{UF_IDS[uf]}/municipios"
+            if uf in UF_IDS else URL_LOCALIDADES
+        )
         resposta = requests.get(
-            URL_LOCALIDADES, params={"nome": municipio},
-            headers=HEADERS, timeout=(5, 20)
+            url_localidades, headers=HEADERS, timeout=(5, 20)
         )
         resposta.raise_for_status()
     except requests.RequestException:
