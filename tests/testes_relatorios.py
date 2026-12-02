@@ -98,7 +98,7 @@ def test_indicator_endpoint_and_seven_digit_code(monkeypatch):
     response.json.return_value = [{
         "id": "47001",
         "res": [{
-            "localidade": "2910800",
+            "localidade": "291080",
             "res": {"2023": "35000.50", "2022": "32000.00"}
         }]
     }]
