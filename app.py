@@ -555,7 +555,7 @@ indicadores = [
     (col1, "Total de imóveis", total),
     (col2, "Cadastros válidos", validos),
     (col3, "Cadastros parciais", parciais),
-    (col4, "Registros com erro", erros)
+    (col4, "Possíveis problemas", erros)
 ]
 
 for coluna, titulo, valor in indicadores:
