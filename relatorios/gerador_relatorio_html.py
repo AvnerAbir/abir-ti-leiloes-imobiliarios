@@ -1,0 +1,194 @@
+"""Relatório HTML leve do ABIR TI, inspirado na arquitetura navegável do modelo PETRO.
+
+Não faz consultas externas: usa somente os dados já selecionados no painel.
+Mapas e anúncios são links externos, evitando chamadas demoradas durante a geração.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from html import escape
+from urllib.parse import quote_plus
+import re
+
+
+def _txt(value):
+    if value is None:
+        return "Não informado"
+    value = str(value).strip()
+    if not value or value.casefold() in {"nan", "none", "null"}:
+        return "Não informado"
+    return value
+
+
+def _num(value):
+    if value is None:
+        return None
+    raw = re.sub(r"[^0-9,.-]", "", str(value)).strip()
+    if not raw:
+        return None
+    if "," in raw:
+        raw = raw.replace(".", "").replace(",", ".")
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _money(value):
+    number = _num(value)
+    if number is None:
+        return "Não informado"
+    return "R$ " + f"{number:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _e(value):
+    return escape(_txt(value), quote=True)
+
+
+def gerar_relatorio_html(df):
+    """Retorna um relatório HTML autocontido, sem geocodificação ou dependências extras."""
+    records = df.fillna("").to_dict(orient="records")
+    generated = datetime.now().strftime("%d/%m/%Y às %H:%M")
+    total = len(records)
+
+    ufs = {}
+    fontes = {}
+    avaliados = []
+    referencias = []
+    descontos = []
+    for row in records:
+        uf = _txt(row.get("Estado"))
+        ufs[uf] = ufs.get(uf, 0) + 1
+        fonte = _txt(row.get("Site_Origem"))
+        fontes[fonte] = fontes.get(fonte, 0) + 1
+        av = _num(row.get("Valor_Avaliacao"))
+        p1 = _num(row.get("Valor_Primeira_Praca"))
+        p2 = _num(row.get("Valor_Segunda_Praca"))
+        lance = _num(row.get("Lance_Inicial"))
+        ref = lance if lance is not None else (p1 if p1 is not None else p2)
+        if av is not None and av > 0:
+            avaliados.append(av)
+            if ref is not None:
+                descontos.append((av - ref) / av * 100)
+        if ref is not None:
+            referencias.append(ref)
+
+    total_avaliacao = sum(avaliados)
+    total_referencia = sum(referencias)
+    desconto_medio = sum(descontos) / len(descontos) if descontos else None
+
+    def bar_rows(data):
+        if not data:
+            return '<p class="muted">Sem dados para esta distribuição.</p>'
+        max_value = max(data.values()) or 1
+        pieces = []
+        for label, value in sorted(data.items(), key=lambda item: (-item[1], item[0]))[:15]:
+            width = max(2, value / max_value * 100)
+            pieces.append(
+                '<div class="bar-row"><span>' + _e(label) + '</span>'
+                '<div class="bar-track"><i style="width:' + f'{width:.1f}' + '%"></i></div>'
+                '<b>' + str(value) + '</b></div>'
+            )
+        return "".join(pieces)
+
+    fichas = []
+    for index, row in enumerate(records, 1):
+        endereco = ", ".join(
+            value for value in [
+                _txt(row.get("Endereco")),
+                _txt(row.get("Bairro")),
+                _txt(row.get("Municipio")),
+                _txt(row.get("Estado")),
+                "Brasil",
+            ] if value != "Não informado"
+        )
+        map_url = "https://www.google.com/maps/search/?api=1&query=" + quote_plus(endereco)
+        link = _txt(row.get("Link"))
+        link_html = (
+            '<a class="action" href="' + _e(link) + '" target="_blank" rel="noopener">Abrir anúncio original</a>'
+            if link.startswith(("https://", "http://")) else
+            '<span class="muted">Link do anúncio não informado na base</span>'
+        )
+        map_html = '<a href="' + _e(map_url) + '" target="_blank" rel="noopener">Consultar localização no mapa</a>'
+        fields = [
+            ("Portal / modalidade", _txt(row.get("Site_Origem")) + " / " + _txt(row.get("Modalidade"))),
+            ("Tipo de imóvel", row.get("Tipo_Imovel")),
+            ("UF / Município", _txt(row.get("Estado")) + " / " + _txt(row.get("Municipio"))),
+            ("Bairro", row.get("Bairro")),
+            ("Endereço", row.get("Endereco")),
+            ("Área do terreno", row.get("Area_Terreno")),
+            ("Área construída", row.get("Area_Construida")),
+            ("Avaliação", _money(row.get("Valor_Avaliacao"))),
+            ("1ª praça", _money(row.get("Valor_Primeira_Praca"))),
+            ("Data da 1ª praça", row.get("Data_Primeira_Praca")),
+            ("2ª praça", _money(row.get("Valor_Segunda_Praca"))),
+            ("Data da 2ª praça", row.get("Data_Segunda_Praca")),
+            ("Lance inicial", _money(row.get("Lance_Inicial"))),
+            ("Data do lance", row.get("Data_Lance_Inicial")),
+            ("Ocupação informada", row.get("Ocupacao")),
+            ("Matrícula", row.get("Matricula")),
+            ("Processo", row.get("Processo")),
+            ("Código do imóvel", row.get("Codigo_Imovel")),
+            ("Classificação do cadastro", row.get("Classificacao")),
+        ]
+        table_rows = "".join(
+            '<tr><th>' + _e(label) + '</th><td>' + _e(value) + '</td></tr>'
+            for label, value in fields
+        )
+        fichas.append(
+            '<article class="property" id="imovel-' + str(index) + '">'
+            '<div class="property-head"><span class="eyebrow">DOSSIÊ ' + f'{index:03d}' + '</span>'
+            '<h3>' + _e(row.get("Tipo_Imovel")) + ' — ' + _e(row.get("Municipio")) + '/' + _e(row.get("Estado")) + '</h3></div>'
+            '<table class="details">' + table_rows + '</table>'
+            '<div class="links">' + link_html + '<span> · </span>' + map_html + '</div>'
+            '</article>'
+        )
+
+    return """<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatório de Inteligência Imobiliária | ABIR TI</title>
+<style>
+:root{--navy:#142b46;--teal:#006b70;--green:#7db61c;--ink:#263746;--muted:#68798a;--line:#dce4eb;--paper:#f3f6f8}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Arial, sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:28px 22px 60px}.cover{background:linear-gradient(135deg,#142b46,#006b70);color:white;padding:54px 48px;border-radius:16px;margin-bottom:22px}
+.brand{font-size:14px;letter-spacing:3px;font-weight:bold;color:#bce5df}.cover h1{font-size:34px;line-height:1.15;margin:16px 0}.cover p{color:#e1eeee;margin:6px 0}.stamp{font-size:13px;color:#d0e1e4}
+nav,.panel,.property{background:white;border:1px solid var(--line);border-radius:13px;padding:22px;margin:18px 0}
+nav h2,.section h2{color:var(--navy);margin:0 0 14px}nav a{display:inline-block;color:var(--teal);text-decoration:none;font-weight:bold;margin:5px 18px 5px 0}
+.section{margin-top:32px;scroll-margin-top:16px}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:18px}.kpi small{display:block;color:var(--muted)}.kpi strong{display:block;color:var(--navy);font-size:25px;margin-top:5px}
+.bar-row{display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center;margin:10px 0}.bar-track{height:11px;background:#e8eef1;border-radius:20px;overflow:hidden}.bar-track i{display:block;height:100%;background:var(--teal);border-radius:20px}
+table{width:100%;border-collapse:collapse}.details th,.details td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.details th{width:31%;color:#526578;background:#f7f9fa;font-weight:600}
+.property{padding:0;overflow:hidden}.property-head{background:#edf4f4;padding:18px 22px}.property-head h3{margin:4px 0;color:var(--navy)}.eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--teal);font-weight:bold}.details{padding:8px 20px}.links{padding:15px 22px 20px}.action{display:inline-block;background:var(--teal);color:white!important;padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:bold}.links a{color:var(--teal);font-weight:bold}.muted{color:var(--muted)}.note{background:#fff8e8;border-left:4px solid #d7a43b;padding:14px 16px;border-radius:5px}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:35px}
+@media(max-width:650px){.wrap{padding:12px}.cover{padding:32px 24px}.cover h1{font-size:27px}.bar-row{grid-template-columns:95px 1fr 25px}.details th{width:38%}}
+@media print{body{background:white}.wrap{max-width:none;padding:0}.cover{border-radius:0;break-after:page}nav{break-after:page}.property{break-inside:avoid}.action{background:white;color:var(--teal)!important;border:1px solid var(--teal)}a{color:inherit}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="cover"><div class="brand">ABIR TI · INTELIGÊNCIA EM LEILÕES IMOBILIÁRIOS</div>
+<h1>Relatório de Inteligência Imobiliária</h1><p>Pesquisa selecionada de oportunidades imobiliárias</p>
+<div class="stamp">Gerado em """ + generated + """ · Imóveis incluídos: """ + str(total) + """</div></header>
+<nav><h2>Navegação</h2>
+<a href="#resumo">1. Sumário executivo</a><a href="#financeiro">2. Inteligência financeira</a>
+<a href="#distribuicao">3. Distribuição territorial</a><a href="#fontes">4. Fontes consultadas</a><a href="#dossies">5. Dossiês individuais</a></nav>
+<section class="section" id="resumo"><h2>1. Sumário executivo</h2><div class="kpis">
+<div class="kpi"><small>Imóveis selecionados</small><strong>""" + str(total) + """</strong></div>
+<div class="kpi"><small>Com avaliação numérica</small><strong>""" + str(len(avaliados)) + """</strong></div>
+<div class="kpi"><small>Com preço de referência</small><strong>""" + str(len(referencias)) + """</strong></div>
+<div class="kpi"><small>Deságio médio indicativo</small><strong>""" + (f"{desconto_medio:.1f}%".replace(".", ",") if desconto_medio is not None else "N/D") + """</strong></div>
+</div><p class="note">Este documento organiza os dados existentes na base consultada. Campos ausentes são apresentados como não informados; não são estimados nem completados por suposição.</p></section>
+<section class="section" id="financeiro"><h2>2. Inteligência financeira</h2><div class="panel">
+<p><b>Soma das avaliações informadas:</b> """ + _money(total_avaliacao) + """</p>
+<p><b>Soma dos preços de referência:</b> """ + _money(total_referencia) + """</p>
+<p><b>Imóveis com avaliação e preço comparáveis:</b> """ + str(len(descontos)) + """</p>
+<p><b>Deságio médio indicativo:</b> """ + (f"{desconto_medio:.2f}%".replace(".", ",") if desconto_medio is not None else "Não calculável com os dados disponíveis") + """</p>
+<p class="muted">O preço de referência prioriza lance inicial; na ausência, usa 1ª praça e depois 2ª praça. O deságio é uma comparação aritmética com a avaliação informada, não uma avaliação independente ou garantia de economia.</p>
+</div></section>
+<section class="section" id="distribuicao"><h2>3. Distribuição territorial</h2><div class="panel"><h3>Imóveis por UF</h3>""" + bar_rows(ufs) + """</div></section>
+<section class="section" id="fontes"><h2>4. Fontes consultadas</h2><div class="panel">""" + bar_rows(fontes) + """</div></section>
+<section class="section" id="dossies"><h2>5. Dossiês individuais</h2>""" + ("".join(fichas) if fichas else '<p class="muted">Nenhum imóvel selecionado.</p>') + """</section>
+<footer>ABIR TI · Relatório gerado automaticamente a partir dos registros selecionados.<br>Não constitui laudo de avaliação, parecer jurídico, vistoria ou recomendação de investimento. Confirme edital, matrícula, débitos, ocupação e condições do imóvel diretamente nas fontes oficiais.</footer>
+</main></body></html>"""
