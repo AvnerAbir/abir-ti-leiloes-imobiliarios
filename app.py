@@ -384,6 +384,11 @@ verificar_acesso()
 
 df = carregar_imoveis()
 
+if modo_consulta == "Leilões encerrados — últimos 5 anos":
+    from historico.consulta_leiloes_encerrados import mostrar_consulta_historica
+    mostrar_consulta_historica(PASTA)
+    st.stop()
+
 if df.empty:
 
     st.error("A base consolidada não foi encontrada ou está vazia.")
@@ -515,7 +520,14 @@ with st.sidebar:
 
     st.markdown("## ABIR TI")
 
-    st.caption("Consulta de imóveis em leilão")
+    st.caption("Inteligência em leilões imobiliários")
+
+    modo_consulta = st.radio(
+        "Área de consulta",
+        ["Imóveis disponíveis", "Leilões encerrados — últimos 5 anos"],
+        index=0,
+        key="abir_modo_consulta"
+    )
 
     st.divider()
 
