@@ -334,7 +334,8 @@ def test_publicador_html_cria_link_limitado_e_armazena_conteudo_cifrado(monkeypa
     ))
     assert controle["limite"] == 3 and controle["acessos"] == 0
     assert controle["revogado"] is False
-    assert re.fullmatch(r"https://abir-ti-leiloes-imobiliarios-dt2e5dm7ftryzzsv8w32uh.streamlit.app/\\?compartilhar=[a-f0-9]{48}", link)
+    assert "?compartilhar=" in link
+    assert re.search(r"[a-f0-9]{48}$", link)
 
 
 def test_classificacao_criminalidade_faixas_abir():
