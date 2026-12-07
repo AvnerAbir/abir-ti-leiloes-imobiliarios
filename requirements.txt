@@ -6,3 +6,4 @@ python-docx
 openpyxl
 pypdf
 qrcode[pil]
+cryptography>=44.0.0
