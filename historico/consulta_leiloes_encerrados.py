@@ -49,6 +49,88 @@ def _moeda(valor):
     except Exception:
         return valor
 
+
+def _data_evento(valor):
+    """Converte datas dos portais sem confundir texto de horário com data."""
+    valor = _texto(valor)
+    if not valor:
+        return pd.NaT
+    import re
+    m = re.search(r"(\\d{1,2}/\\d{1,2}/\\d{2,4})", valor)
+    if m:
+        return pd.to_datetime(m.group(1), dayfirst=True, errors="coerce")
+    return pd.to_datetime(valor, dayfirst=True, errors="coerce")
+
+
+def _historico_da_base_ativa(pasta_app, hoje):
+    """
+    Recupera da base corrente os anúncios cuja última data de praça já passou.
+    Não presume arrematação: o resultado fica explicitamente como não verificado.
+    """
+    caminho_ativo = Path(pasta_app) / "coleta" / "base_consolidada_com_caixa.csv"
+    if not caminho_ativo.exists():
+        return pd.DataFrame(columns=COLUNAS)
+
+    try:
+        atual = pd.read_csv(
+            caminho_ativo, dtype=str, encoding="utf-8-sig"
+        ).fillna("")
+    except Exception:
+        return pd.DataFrame(columns=COLUNAS)
+
+    col_datas = [
+        c for c in ("Data_Primeira_Praca", "Data_Segunda_Praca", "Data_Lance_Inicial")
+        if c in atual.columns
+    ]
+    if not col_datas:
+        return pd.DataFrame(columns=COLUNAS)
+
+    datas = pd.DataFrame({
+        c: atual[c].map(_data_evento) for c in col_datas
+    }, index=atual.index)
+    ultima_data = datas.max(axis=1)
+    encerrados = atual.loc[ultima_data.notna() & (ultima_data.dt.normalize() < hoje)].copy()
+    if encerrados.empty:
+        return pd.DataFrame(columns=COLUNAS)
+
+    saida = pd.DataFrame("", index=encerrados.index, columns=COLUNAS)
+    mapa = {
+        "Codigo_Imovel": "Codigo_Imovel",
+        "Codigo_Leilao": "Codigo_Leilao",
+        "Numero_Lote": "Numero_Lote",
+        "Site_Origem": "Site_Origem",
+        "Modalidade": "Modalidade",
+        "Tipo_Imovel": "Tipo_Imovel",
+        "Estado": "Estado",
+        "Municipio": "Municipio",
+        "Bairro": "Bairro",
+        "Endereco": "Endereco",
+        "Valor_Avaliacao": "Valor_Avaliacao",
+        "Valor_Primeira_Praca": "Valor_Primeira_Praca",
+        "Valor_Segunda_Praca": "Valor_Segunda_Praca",
+        "Link": "Link_Anuncio",
+    }
+    for origem, destino in mapa.items():
+        if origem in encerrados.columns:
+            saida[destino] = encerrados[origem].astype(str)
+
+    saida["Data_Encerramento"] = ultima_data.loc[encerrados.index].dt.strftime("%d/%m/%Y")
+    saida["Resultado"] = "Encerrado — resultado não verificado"
+    saida["Fonte_Verificacao"] = "Datas de praça da base ativa ABIR TI"
+    saida["Data_Verificacao"] = hoje.strftime("%d/%m/%Y")
+    saida["Observacoes"] = (
+        "Data de praça vencida na base ativa. Não há comprovação de arrematação, "
+        "cancelamento ou resultado final; conferir no portal de origem."
+    )
+    saida["ID_Registro"] = saida.apply(
+        lambda r: "|".join([
+            _texto(r["Site_Origem"]), _texto(r["Codigo_Imovel"]),
+            _texto(r["Codigo_Leilao"]), _texto(r["Link_Anuncio"])
+        ]), axis=1
+    )
+    return saida.reset_index(drop=True)
+
+
 def mostrar_consulta_historica(pasta_app):
     st.markdown("""
     <div class="abir-header">
@@ -71,13 +153,23 @@ def mostrar_consulta_historica(pasta_app):
 
     hoje = pd.Timestamp.today().normalize()
     inicio_periodo = hoje - pd.DateOffset(years=5)
+
+    # Complementa o histórico vazio com anúncios já vencidos na base atual.
+    # São apresentados como encerrados com resultado NÃO VERIFICADO.
+    derivados = _historico_da_base_ativa(pasta_app, hoje)
+    if not derivados.empty:
+        df = pd.concat([df, derivados], ignore_index=True)
+    if not df.empty:
+        chaves = df["ID_Registro"].astype(str).str.strip()
+        df = df.loc[~chaves.duplicated(keep="first")].copy()
+
     if not df.empty:
         datas = pd.to_datetime(df["Data_Encerramento"], dayfirst=True, errors="coerce")
         df["_data_filtro"] = datas
         df = df[(df["_data_filtro"] >= inicio_periodo) & (df["_data_filtro"] <= hoje)].copy()
 
     if df.empty:
-        st.info("A consulta histórica já está estruturada, mas ainda não há registros validados na base. Nenhum resultado foi inventado ou importado como se estivesse confirmado.")
+        st.info("Ainda não há registros históricos confirmados nem anúncios com datas de praça vencidas na base ativa. Nenhum resultado foi inventado.")
         st.markdown("**Campos previstos para cada registro:** localização, portal, leiloeiro, modalidade, data de encerramento, resultado, avaliação, valores de praça, valor de arrematação, desconto e links de comprovação.")
         st.download_button(
             "Baixar modelo da base histórica (CSV)",
