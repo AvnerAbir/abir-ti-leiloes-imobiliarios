@@ -201,7 +201,7 @@ def validar_login(usuario, senha):
             hash_digitado = calcular_hash_senha(senha, salt)
 
             if hmac.compare_digest(hash_digitado, hash_armazenado):
-                return True, cadastro.get("perfil", usuario)
+                return True, cadastro.get("perfil", "usuario"), usuario_cadastrado
 
     return False, None
 
@@ -250,12 +250,13 @@ def verificar_acesso():
 
     if entrar:
 
-        sucesso, perfil = validar_login(usuario.strip(), senha)
+        sucesso, perfil, usuario_autenticado = validar_login(usuario.strip(), senha)
 
         if sucesso:
 
             st.session_state["autenticado"] = True
             st.session_state["perfil_atual"] = perfil
+            st.session_state["usuario_atual"] = usuario_autenticado
 
             st.rerun()
 
@@ -330,6 +331,13 @@ def normalizar_texto(texto):
     )
 
 
+def usuario_pode_acessar_relatorios():
+    """Colaboradores podem consultar dados, mas não acessar/exportar relatórios."""
+    perfil = normalizar_texto(st.session_state.get("perfil_atual", ""))
+    usuario = normalizar_texto(st.session_state.get("usuario_atual", ""))
+    return perfil != "colaborador" and not usuario.startswith("colaborador")
+
+
 def classificar_registro(valor):
 
     valor = normalizar_texto(valor)
@@ -394,11 +402,12 @@ with st.sidebar:
         if st.button("Sair da plataforma", use_container_width=True):
             st.session_state["autenticado"] = False
             st.session_state["perfil_atual"] = None
+            st.session_state["usuario_atual"] = None
             st.rerun()
 
 if modo_consulta == "Leilões encerrados — últimos 5 anos":
     from historico.consulta_leiloes_encerrados import mostrar_consulta_historica
-    mostrar_consulta_historica(PASTA)
+    mostrar_consulta_historica(PASTA, permitir_exportacao=usuario_pode_acessar_relatorios())
     st.stop()
 
 # A base de oportunidades atuais só é carregada quando essa área é escolhida.
@@ -869,12 +878,13 @@ else:
         sep=";"
     ).encode("utf-8-sig")
 
-    st.download_button(
-        "📥 Baixar resultados da pesquisa",
-        data=csv_resultado,
-        file_name="resultado_leiloes.csv",
-        mime="text/csv"
-    )
+    if usuario_pode_acessar_relatorios():
+        st.download_button(
+            "📥 Baixar resultados da pesquisa",
+            data=csv_resultado,
+            file_name="resultado_leiloes.csv",
+            mime="text/csv"
+        )
 
 
     # ------------------------------------------------------
@@ -1070,138 +1080,140 @@ else:
 
 
 
-    # O painel fica depois das caixas de seleção, para que a contagem
-    # e a disponibilidade do botão reflitam a seleção recém-realizada.
-    ids_selecionados = st.session_state.get("abir_imoveis_selecionados", set())
-    mascara_selecionados = resultado.apply(
-        lambda linha: _id_imovel_abir(linha) in ids_selecionados, axis=1
-    )
-    dados_selecionados = resultado.loc[mascara_selecionados].copy()
-    if not dados_selecionados.empty:
-        dados_selecionados["_id_relatorio_abir"] = dados_selecionados.apply(_id_imovel_abir, axis=1)
-        dados_selecionados = dados_selecionados.drop_duplicates(
-            subset=["_id_relatorio_abir"], keep="first"
-        ).drop(columns=["_id_relatorio_abir"])
-    quantidade_selecionada = len(dados_selecionados)
-
-    st.divider()
-    with st.expander("📊 Relatório Word — Inteligência Imobiliária", expanded=True):
-        st.write(f"Imóveis selecionados para o relatório: **{quantidade_selecionada}**")
-        st.caption("Marque os imóveis nas caixas de seleção dos resultados abaixo.")
-        incluir_geografia = st.checkbox(
-            "Incluir pesquisa geográfica no OpenStreetMap",
-            value=True, key="geografia_relatorio_abir_v4"
+    # Seleção e geração de relatórios são exclusivas dos perfis autorizados.
+    if usuario_pode_acessar_relatorios():
+        # O painel fica depois das caixas de seleção, para que a contagem
+        # e a disponibilidade do botão reflitam a seleção recém-realizada.
+        ids_selecionados = st.session_state.get("abir_imoveis_selecionados", set())
+        mascara_selecionados = resultado.apply(
+            lambda linha: _id_imovel_abir(linha) in ids_selecionados, axis=1
         )
-        if incluir_geografia:
-            st.caption("Equipamentos e serviços próximos serão pesquisados quando houver endereço ou bairro localizável. Segurança pública e Defesa Civil permanecem como estatísticas municipais.")
-        if st.button(
-            "Gerar relatório Word", key="gerar_relatorio_abir_v2",
-            type="primary",
-            use_container_width=True
-        ):
-            if quantidade_selecionada == 0:
-                st.warning("Selecione pelo menos um imóvel nas caixas de seleção dos resultados.")
-            elif quantidade_selecionada > 100:
-                st.warning("O limite é de 100 imóveis por relatório. Reduza a seleção e tente novamente.")
-            else:
-                try:
-                    from relatorios.gerador_relatorio_abir import gerar_relatorio
-                    with st.spinner("Gerando o relatório Word..."):
-                        arquivo_docx = gerar_relatorio(
-                            dados_selecionados, consultar_geografia=incluir_geografia,
-                            limite_geografia=10 if incluir_geografia else None
+        dados_selecionados = resultado.loc[mascara_selecionados].copy()
+        if not dados_selecionados.empty:
+            dados_selecionados["_id_relatorio_abir"] = dados_selecionados.apply(_id_imovel_abir, axis=1)
+            dados_selecionados = dados_selecionados.drop_duplicates(
+                subset=["_id_relatorio_abir"], keep="first"
+            ).drop(columns=["_id_relatorio_abir"])
+        quantidade_selecionada = len(dados_selecionados)
+
+        st.divider()
+        with st.expander("📊 Relatório Word — Inteligência Imobiliária", expanded=True):
+            st.write(f"Imóveis selecionados para o relatório: **{quantidade_selecionada}**")
+            st.caption("Marque os imóveis nas caixas de seleção dos resultados abaixo.")
+            incluir_geografia = st.checkbox(
+                "Incluir pesquisa geográfica no OpenStreetMap",
+                value=True, key="geografia_relatorio_abir_v4"
+            )
+            if incluir_geografia:
+                st.caption("Equipamentos e serviços próximos serão pesquisados quando houver endereço ou bairro localizável. Segurança pública e Defesa Civil permanecem como estatísticas municipais.")
+            if st.button(
+                "Gerar relatório Word", key="gerar_relatorio_abir_v2",
+                type="primary",
+                use_container_width=True
+            ):
+                if quantidade_selecionada == 0:
+                    st.warning("Selecione pelo menos um imóvel nas caixas de seleção dos resultados.")
+                elif quantidade_selecionada > 100:
+                    st.warning("O limite é de 100 imóveis por relatório. Reduza a seleção e tente novamente.")
+                else:
+                    try:
+                        from relatorios.gerador_relatorio_abir import gerar_relatorio
+                        with st.spinner("Gerando o relatório Word..."):
+                            arquivo_docx = gerar_relatorio(
+                                dados_selecionados, consultar_geografia=incluir_geografia,
+                                limite_geografia=10 if incluir_geografia else None
+                            )
+                        if not arquivo_docx:
+                            raise RuntimeError("O gerador não retornou um arquivo Word.")
+                        st.success("Relatório gerado com sucesso!")
+                        st.download_button(
+                            "📥 Baixar relatório Word", data=arquivo_docx,
+                            file_name="relatorio_inteligencia_abir.docx",
+                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            key="download_relatorio_abir_v2", use_container_width=True
                         )
-                    if not arquivo_docx:
-                        raise RuntimeError("O gerador não retornou um arquivo Word.")
-                    st.success("Relatório gerado com sucesso!")
-                    st.download_button(
-                        "📥 Baixar relatório Word", data=arquivo_docx,
-                        file_name="relatorio_inteligencia_abir.docx",
-                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                        key="download_relatorio_abir_v2", use_container_width=True
-                    )
-                except Exception as exc:
-                    st.error(f"Não foi possível gerar o relatório: {type(exc).__name__}: {exc}")
-                    st.exception(exc)
+                    except Exception as exc:
+                        st.error(f"Não foi possível gerar o relatório: {type(exc).__name__}: {exc}")
+                        st.exception(exc)
     
 
 
-    # ------------------------------------------------------
-    # RELATÓRIO HTML — fluxo independente e leve
-    # ------------------------------------------------------
-    st.divider()
-    with st.expander("🌐 Relatório HTML — modelo analítico ABIR TI", expanded=False):
-        st.caption(
-            "Geração a partir dos imóveis selecionados. Consulta indicadores econômicos municipais no IBGE e "
-            "violência letal municipal no Ipea/Atlas; acrescenta registros SINESP quando a base local estiver disponível. "
-            "Não executa geocodificação nem pesquisa de serviços no entorno. Inclui links para anúncio e mapa."
-        )
-        st.warning(
-            "O link público permite que qualquer pessoa que o receba visualize o relatório. "
-            "Nesta fase, o arquivo também ficará armazenado no repositório público do ABIR TI. "
-            "Não inclua dados pessoais ou informações que não devam ser divulgadas."
-        )
-        if st.button(
-            "Gerar relatório HTML",
-            key="gerar_relatorio_html_abir_v1",
-            type="primary",
-            use_container_width=True
-        ):
-            if quantidade_selecionada == 0:
-                st.warning("Selecione pelo menos um imóvel nas caixas de seleção.")
-            elif quantidade_selecionada > 100:
-                st.warning("O limite é de 100 imóveis por relatório.")
-            else:
-                try:
-                    from relatorios.gerador_relatorio_html import gerar_relatorio_html
-                    with st.spinner("Montando o relatório HTML..."):
-                        arquivo_html = gerar_relatorio_html(dados_selecionados)
-                    if not arquivo_html or "<!doctype html>" not in arquivo_html[:100].lower():
-                        raise RuntimeError("O gerador não retornou um HTML válido.")
-                    st.session_state["abir_html_gerado"] = arquivo_html
-                    st.session_state.pop("abir_html_link_publico", None)
-                    st.success("Relatório HTML gerado.")
-                except Exception as exc:
-                    st.error(f"Não foi possível gerar o relatório HTML: {type(exc).__name__}: {exc}")
-                    st.exception(exc)
-
-        arquivo_html_atual = st.session_state.get("abir_html_gerado")
-        if arquivo_html_atual:
-            st.download_button(
-                "📥 Baixar relatório HTML",
-                data=arquivo_html_atual.encode("utf-8"),
-                file_name="relatorio_inteligencia_abir.html",
-                mime="text/html",
-                key="download_relatorio_html_abir_v2",
-                use_container_width=True
+        # ------------------------------------------------------
+        # RELATÓRIO HTML — fluxo independente e leve
+        # ------------------------------------------------------
+        st.divider()
+        with st.expander("🌐 Relatório HTML — modelo analítico ABIR TI", expanded=False):
+            st.caption(
+                "Geração a partir dos imóveis selecionados. Consulta indicadores econômicos municipais no IBGE e "
+                "violência letal municipal no Ipea/Atlas; acrescenta registros SINESP quando a base local estiver disponível. "
+                "Não executa geocodificação nem pesquisa de serviços no entorno. Inclui links para anúncio e mapa."
+            )
+            st.warning(
+                "O link público permite que qualquer pessoa que o receba visualize o relatório. "
+                "Nesta fase, o arquivo também ficará armazenado no repositório público do ABIR TI. "
+                "Não inclua dados pessoais ou informações que não devam ser divulgadas."
             )
             if st.button(
-                "🔗 Criar link público para compartilhar",
-                key="publicar_relatorio_html_abir_v1",
+                "Gerar relatório HTML",
+                key="gerar_relatorio_html_abir_v1",
+                type="primary",
                 use_container_width=True
             ):
-                try:
-                    from relatorios.publicador_html_github import publicar_relatorio_html
-                    with st.spinner("Publicando relatório e criando link compartilhável..."):
-                        link_publico = publicar_relatorio_html(
-                            arquivo_html_atual,
-                            token=st.secrets.get("github_token", ""),
-                            owner=st.secrets.get("github_owner", "AvnerAbir"),
-                            repo=st.secrets.get("github_repo", "abir-ti-leiloes-imobiliarios"),
-                            branch=st.secrets.get("github_branch", "main"),
-                        )
-                    st.session_state["abir_html_link_publico"] = link_publico
-                    st.success("Relatório publicado. O link pode ser compartilhado.")
-                except Exception as exc:
-                    st.error(f"Não foi possível publicar o relatório: {type(exc).__name__}: {exc}")
-            link_publico_atual = st.session_state.get("abir_html_link_publico")
-            if link_publico_atual:
-                st.text_input(
-                    "Link público do relatório — copie e envie ao destinatário",
-                    value=link_publico_atual,
-                    key="campo_link_publico_relatorio_abir",
+                if quantidade_selecionada == 0:
+                    st.warning("Selecione pelo menos um imóvel nas caixas de seleção.")
+                elif quantidade_selecionada > 100:
+                    st.warning("O limite é de 100 imóveis por relatório.")
+                else:
+                    try:
+                        from relatorios.gerador_relatorio_html import gerar_relatorio_html
+                        with st.spinner("Montando o relatório HTML..."):
+                            arquivo_html = gerar_relatorio_html(dados_selecionados)
+                        if not arquivo_html or "<!doctype html>" not in arquivo_html[:100].lower():
+                            raise RuntimeError("O gerador não retornou um HTML válido.")
+                        st.session_state["abir_html_gerado"] = arquivo_html
+                        st.session_state.pop("abir_html_link_publico", None)
+                        st.success("Relatório HTML gerado.")
+                    except Exception as exc:
+                        st.error(f"Não foi possível gerar o relatório HTML: {type(exc).__name__}: {exc}")
+                        st.exception(exc)
+
+            arquivo_html_atual = st.session_state.get("abir_html_gerado")
+            if arquivo_html_atual:
+                st.download_button(
+                    "📥 Baixar relatório HTML",
+                    data=arquivo_html_atual.encode("utf-8"),
+                    file_name="relatorio_inteligencia_abir.html",
+                    mime="text/html",
+                    key="download_relatorio_html_abir_v2",
+                    use_container_width=True
                 )
-                st.markdown(f"[Abrir relatório publicado]({link_publico_atual})")
+                if st.button(
+                    "🔗 Criar link público para compartilhar",
+                    key="publicar_relatorio_html_abir_v1",
+                    use_container_width=True
+                ):
+                    try:
+                        from relatorios.publicador_html_github import publicar_relatorio_html
+                        with st.spinner("Publicando relatório e criando link compartilhável..."):
+                            link_publico = publicar_relatorio_html(
+                                arquivo_html_atual,
+                                token=st.secrets.get("github_token", ""),
+                                owner=st.secrets.get("github_owner", "AvnerAbir"),
+                                repo=st.secrets.get("github_repo", "abir-ti-leiloes-imobiliarios"),
+                                branch=st.secrets.get("github_branch", "main"),
+                            )
+                        st.session_state["abir_html_link_publico"] = link_publico
+                        st.success("Relatório publicado. O link pode ser compartilhado.")
+                    except Exception as exc:
+                        st.error(f"Não foi possível publicar o relatório: {type(exc).__name__}: {exc}")
+                link_publico_atual = st.session_state.get("abir_html_link_publico")
+                if link_publico_atual:
+                    st.text_input(
+                        "Link público do relatório — copie e envie ao destinatário",
+                        value=link_publico_atual,
+                        key="campo_link_publico_relatorio_abir",
+                    )
+                    st.markdown(f"[Abrir relatório publicado]({link_publico_atual})")
 
     # ------------------------------------------------------
     # FICHA COMPLETA
