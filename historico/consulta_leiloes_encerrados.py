@@ -82,7 +82,7 @@ def _historico_da_base_ativa(pasta_app, hoje):
     if "Modalidade" in atual.columns:
         modalidade = atual["Modalidade"].astype(str).str.casefold()
         eh_leilao = modalidade.str.contains(
-            r"judicial|extrajudicial|leil[aã]o|\\bsfi\\b",
+            r"judicial|extrajudicial|leil[aã]o",
             regex=True, na=False
         )
         atual = atual.loc[eh_leilao].copy()
