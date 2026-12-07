@@ -462,6 +462,7 @@ def gerar_relatorio_html(df):
             + '</div></article>'
         )
 
+    # A síntese municipal também aparece no sumário econômico; cada dossiê mantém sua própria cópia.
     return """<!doctype html>
 <html lang="pt-BR">
 <head>
