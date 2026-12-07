@@ -196,7 +196,7 @@ def validar_login(usuario, senha):
     usuarios = carregar_usuarios()
 
     if not usuarios:
-        return False, None
+        return False, None, None
 
     for cadastro in usuarios:
 
@@ -211,7 +211,7 @@ def validar_login(usuario, senha):
             if hmac.compare_digest(hash_digitado, hash_armazenado):
                 return True, cadastro.get("perfil", "usuario"), usuario_cadastrado
 
-    return False, None
+    return False, None, None
 
 
 def verificar_acesso():
