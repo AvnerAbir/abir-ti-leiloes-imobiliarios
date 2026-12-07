@@ -140,39 +140,19 @@ def abrir_relatorio_compartilhado(
     owner: str = "AvnerAbir", repo: str = "abir-ti-leiloes-imobiliarios",
     branch: str = "main",
 ) -> dict:
-    """Registra no máximo uma abertura por sessão e só então libera o HTML."""
+    """Valida o conteúdo e registra no máximo uma abertura por sessão."""
     if not ID_RE.fullmatch(report_id or ""):
         return {"ok": False, "mensagem": "Link inválido."}
+    _headers(token)
     cipher = _fernet(encryption_key)
     meta_path = f"relatorios_compartilhados/{report_id}.json"
     session_key = f"abir_share_consumido_{report_id}"
-    counted = bool(st.session_state.get(session_key, False))
 
-    metadata = None
-    for tentativa in range(4):
-        metadata, sha = _ler_metadata(token, owner, repo, meta_path, branch)
-        if not metadata or metadata.get("revogado"):
-            return {"ok": False, "mensagem": "Este link foi revogado ou não existe."}
-        limite = int(metadata.get("limite", LIMITE_ACESSOS))
-        acessos = int(metadata.get("acessos", 0))
-        if not counted:
-            if acessos >= limite:
-                return {"ok": False, "mensagem": "Este link atingiu o limite de 3 aberturas."}
-            metadata["acessos"] = acessos + 1
-            try:
-                _put(
-                    token, owner, repo, meta_path,
-                    json.dumps(metadata, ensure_ascii=False, indent=2).encode("utf-8"),
-                    branch, f"Registra acesso {report_id[:12]}", sha=sha
-                )
-                st.session_state[session_key] = True
-                break
-            except RuntimeError:
-                if tentativa == 3:
-                    return {"ok": False, "mensagem": "Não foi possível confirmar o acesso. Tente novamente."}
-                continue
-        break
-
+    # Primeiro valida e descriptografa o relatório. Assim, falhas de arquivo,
+    # chave ou conteúdo não consomem uma das três aberturas.
+    metadata, _ = _ler_metadata(token, owner, repo, meta_path, branch)
+    if not metadata or metadata.get("revogado"):
+        return {"ok": False, "mensagem": "Este link foi revogado ou não existe."}
     file_path = metadata.get("arquivo", "")
     if file_path != f"relatorios_compartilhados/{report_id}.enc":
         return {"ok": False, "mensagem": "Referência do relatório inválida."}
@@ -186,4 +166,39 @@ def abrir_relatorio_compartilhado(
         return {"ok": False, "mensagem": "Não foi possível validar o conteúdo deste relatório."}
     if "<!doctype html>" not in html[:200].lower():
         return {"ok": False, "mensagem": "O conteúdo do relatório é inválido."}
-    return {"ok": True, "html": html}
+
+    # A mesma sessão pode atualizar a página sem consumir outra abertura.
+    if st.session_state.get(session_key, False):
+        return {"ok": True, "html": html}
+
+    # Atualização condicional pelo SHA evita ultrapassar o limite em acessos
+    # simultâneos: em conflito, relê o contador e tenta novamente.
+    for tentativa in range(4):
+        metadata, sha = _ler_metadata(token, owner, repo, meta_path, branch)
+        if not metadata or metadata.get("revogado"):
+            return {"ok": False, "mensagem": "Este link foi revogado ou não existe."}
+        if metadata.get("arquivo") != file_path:
+            return {"ok": False, "mensagem": "Referência do relatório inválida."}
+        try:
+            limite = int(metadata.get("limite", LIMITE_ACESSOS))
+            acessos = int(metadata.get("acessos", 0))
+        except (TypeError, ValueError):
+            return {"ok": False, "mensagem": "Controle de acesso inválido."}
+        if limite != LIMITE_ACESSOS or acessos < 0:
+            return {"ok": False, "mensagem": "Controle de acesso inválido."}
+        if acessos >= limite:
+            return {"ok": False, "mensagem": "Este link atingiu o limite de 3 aberturas."}
+        metadata["acessos"] = acessos + 1
+        try:
+            _put(
+                token, owner, repo, meta_path,
+                json.dumps(metadata, ensure_ascii=False, indent=2).encode("utf-8"),
+                branch, f"Registra acesso {report_id[:12]}", sha=sha
+            )
+            st.session_state[session_key] = True
+            return {"ok": True, "html": html}
+        except RuntimeError:
+            if tentativa == 3:
+                return {"ok": False, "mensagem": "Não foi possível confirmar o acesso. Tente novamente."}
+
+    return {"ok": False, "mensagem": "Não foi possível confirmar o acesso. Tente novamente."}
