@@ -520,7 +520,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:35px}
 <p><b>Imóveis com avaliação e preço comparáveis:</b> """ + str(len(descontos)) + """</p>
 <p><b>Deságio médio indicativo:</b> """ + (f"{desconto_medio:.2f}%".replace(".", ",") if desconto_medio is not None else "Não calculável com os dados disponíveis") + """</p>
 <p class="muted">O preço de referência prioriza lance inicial; na ausência, usa 1ª praça e depois 2ª praça. O deságio é uma comparação aritmética com a avaliação informada, não uma avaliação independente ou garantia de economia.</p>
-</div></section>
+</div>""" + "".join(economicos) + """</section>
 <section class="section" id="distribuicao"><h2>3. Distribuição territorial</h2><div class="panel"><h3>Imóveis por UF</h3>""" + bar_rows(ufs) + """</div></section>
 <section class="section" id="fontes"><h2>4. Distribuição por portal de origem</h2><div class="panel">""" + bar_rows(fontes) + """</div></section>
 <section class="section" id="dossies"><h2>5. Dossiês organizados por município</h2>""" + ("".join(fichas) if fichas else '<p class="muted">Nenhum imóvel selecionado.</p>') + """</section>
