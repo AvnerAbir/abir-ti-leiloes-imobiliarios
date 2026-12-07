@@ -56,6 +56,9 @@ def _data_evento(valor):
     if not valor:
         return pd.NaT
     import re
+    # Datas ISO devem ser interpretadas sem dayfirst; datas dos portais usam dia/mês/ano.
+    if re.match(r"^\d{4}-\d{2}-\d{2}", valor):
+        return pd.to_datetime(valor[:10], format="%Y-%m-%d", errors="coerce")
     m = re.search(r"(\d{1,2}/\d{1,2}/\d{2,4})", valor)
     if m:
         return pd.to_datetime(m.group(1), dayfirst=True, errors="coerce")
