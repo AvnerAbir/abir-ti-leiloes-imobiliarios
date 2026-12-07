@@ -140,6 +140,14 @@ footer {
     visibility: hidden;
 }
 
+/* A consulta permanece visualizável, mas a impressão do navegador é bloqueada
+   visualmente. Isto não substitui controle de acesso aos arquivos exportáveis. */
+@media print {
+    body, .stApp {
+        display: none !important;
+    }
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -1017,12 +1025,13 @@ else:
 
             with col_esquerda:
 
-                st.checkbox(
-                    "Selecionar este imóvel para o relatório",
-                    key=chave_selecao,
-                    on_change=_atualizar_selecao_abir,
-                    args=(identificador, chave_selecao)
-                )
+                if usuario_pode_acessar_relatorios():
+                    st.checkbox(
+                        "Selecionar este imóvel para o relatório",
+                        key=chave_selecao,
+                        on_change=_atualizar_selecao_abir,
+                        args=(identificador, chave_selecao)
+                    )
 
 
             col_esquerda, col_direita = st.columns([3, 1])
