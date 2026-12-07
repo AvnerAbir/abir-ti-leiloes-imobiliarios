@@ -18,9 +18,10 @@ PASTA = Path(__file__).parent
 ARQUIVO_BASE = PASTA / "coleta" / "base_consolidada_com_caixa.csv"
 ARQUIVO_USUARIOS = PASTA / "usuarios.json"
 
-# Acesso público temporário autorizado para a reunião.
-# Após a reunião, alterar para False para reativar a autenticação.
-MODO_TESTE_SEM_LOGIN = True
+# Acesso restrito: autenticação individual obrigatória.
+# Os usuários são carregados de st.secrets["usuarios_json"] no Streamlit Cloud.
+# Se a configuração estiver ausente, o aplicativo bloqueia o acesso (fail closed).
+MODO_TESTE_SEM_LOGIN = False
 
 st.set_page_config(
     page_title="ABIR TI | Leilões Imobiliários",
