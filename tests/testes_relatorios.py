@@ -380,3 +380,46 @@ def test_parser_ipea_aceita_observacoes_aninhadas():
     }
     dados = criminalidade._extrair_observacoes(payload, mapa)
     assert dados == {"2910800": {"ano": 2024, "valor": 0.0}}
+
+def test_historico_recupera_pracas_vencidas_sem_inventar_arrematacao(tmp_path):
+    from historico.consulta_leiloes_encerrados import _historico_da_base_ativa
+
+    pasta_coleta = tmp_path / "coleta"
+    pasta_coleta.mkdir()
+    base = pd.DataFrame([
+        {
+            "Site_Origem": "Portal Zuk", "Modalidade": "Judicial",
+            "Codigo_Imovel": "VENCIDO-1", "Codigo_Leilao": "L-1",
+            "Estado": "BA", "Municipio": "Feira de Santana",
+            "Data_Primeira_Praca": "09/11/26 às 10h50",
+            "Data_Segunda_Praca": "01/12/26 às 10h50",
+            "Link": "https://example.com/imovel/1",
+        },
+        {
+            "Site_Origem": "Portal Zuk", "Modalidade": "Judicial",
+            "Codigo_Imovel": "FUTURO-1", "Estado": "SP",
+            "Municipio": "São Paulo",
+            "Data_Primeira_Praca": "15/12/26 às 10h00",
+            "Data_Segunda_Praca": "",
+            "Link": "https://example.com/imovel/2",
+        },
+        {
+            "Site_Origem": "Banco", "Modalidade": "Venda direta online",
+            "Codigo_Imovel": "NAO-LEILAO-1", "Estado": "RJ",
+            "Municipio": "Rio de Janeiro",
+            "Data_Primeira_Praca": "01/11/26 às 10h00",
+            "Data_Segunda_Praca": "",
+            "Link": "https://example.com/imovel/3",
+        },
+    ])
+    base.to_csv(pasta_coleta / "base_consolidada_com_caixa.csv", index=False)
+
+    resultado = _historico_da_base_ativa(tmp_path, pd.Timestamp("2026-12-07"))
+
+    assert len(resultado) == 1
+    assert resultado.iloc[0]["Codigo_Imovel"] == "VENCIDO-1"
+    assert resultado.iloc[0]["Data_Encerramento"] == "01/12/2026"
+    assert resultado.iloc[0]["Resultado"] == "Encerrado — resultado não verificado"
+    assert resultado.iloc[0]["Link_Anuncio"] == "https://example.com/imovel/1"
+    assert "não há comprovação de arrematação" in resultado.iloc[0]["Observacoes"]
+
