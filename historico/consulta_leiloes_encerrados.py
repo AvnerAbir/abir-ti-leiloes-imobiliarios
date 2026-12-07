@@ -56,7 +56,7 @@ def _data_evento(valor):
     if not valor:
         return pd.NaT
     import re
-    m = re.search(r"(\\d{1,2}/\\d{1,2}/\\d{2,4})", valor)
+    m = re.search(r"(\d{1,2}/\d{1,2}/\d{2,4})", valor)
     if m:
         return pd.to_datetime(m.group(1), dayfirst=True, errors="coerce")
     return pd.to_datetime(valor, dayfirst=True, errors="coerce")
