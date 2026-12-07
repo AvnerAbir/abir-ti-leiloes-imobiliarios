@@ -228,7 +228,7 @@ jobs:
           PY
 
   validar_streamlit:
-    name: DNS, saúde e página pública do Streamlit
+    name: Acesso anônimo à página pública do Streamlit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-python@v5
@@ -236,7 +236,7 @@ jobs:
           python-version: "3.12"
       - name: Instalar requests
         run: pip install requests
-      - name: Diagnosticar rotas de saúde e página pública
+      - name: Testar página principal sem autenticação
         run: |
           python - <<'PY'
           import socket
@@ -248,37 +248,32 @@ jobs:
           print("DNS:", host, "->", ips)
 
           sessao = requests.Session()
-          sessao.headers.update({"User-Agent": "ABIR-TI-HealthCheck/1.0"})
-          resposta_publica = sessao.get(base + "/_stcore/health", timeout=(10, 40), allow_redirects=False)
-          print("\\nROTA PÚBLICA /_stcore/health")
-          print("HTTP:", resposta_publica.status_code, "Location:", resposta_publica.headers.get("location"))
-          print("Corpo:", resposta_publica.text[:500])
-
-          resposta_interna = sessao.get(base + "/~/+/_stcore/health", timeout=(10, 40))
-          print("\\nROTA INTERNA DE SAÚDE")
-          print("HTTP:", resposta_interna.status_code, "Content-Type:", resposta_interna.headers.get("content-type"))
-          print("Corpo:", resposta_interna.text[:200])
-          assert resposta_interna.status_code == 200 and resposta_interna.text.strip().lower() == "ok", (
-              "O servidor Streamlit não confirmou saúde pela rota interna."
-          )
-
-          pagina = sessao.get(base, timeout=(10, 60))
-          print("\\nPÁGINA PRINCIPAL")
-          print("HTTP:", pagina.status_code, "URL final:", pagina.url)
+          sessao.headers.update({"User-Agent": "ABIR-TI-Public-Page-Check/2.0"})
+          pagina = sessao.get(base + "/", timeout=(10, 60), allow_redirects=True)
+          print("\\nPÁGINA PRINCIPAL ANÔNIMA")
+          print("HTTP final:", pagina.status_code)
+          print("URL final:", pagina.url)
+          print("Redirecionamentos:", [(r.status_code, r.headers.get("location")) for r in pagina.history])
           print("Content-Type:", pagina.headers.get("content-type"))
           print("Bytes:", len(pagina.content))
-          print("Início do HTML:", pagina.text[:1200])
-          pagina.raise_for_status()
-          assert "text/html" in pagina.headers.get("content-type", "").lower()
-          assert len(pagina.content) > 500, "Página Streamlit vazia ou muito pequena."
+          print("Início do HTML:", pagina.text[:1500])
 
-          destino = resposta_publica.headers.get("location", "")
-          if resposta_publica.status_code in (301, 302, 303, 307, 308) and "share.streamlit.io/-/auth/app" in destino:
-              print("\\nRESULTADO: o servidor está ativo, mas o Streamlit Community Cloud está exigindo autenticação para visualizar o aplicativo.")
-              print("Isso indica configuração de privacidade/acesso do app na nuvem, não o login interno do app.py.")
-          elif resposta_publica.status_code == 200 and resposta_publica.text.strip().lower() == "ok":
-              print("\\nRESULTADO: DNS, health endpoint público e página Streamlit confirmados.")
-          else:
-              print("\\nATENÇÃO: servidor ativo, mas a rota pública de saúde retornou resposta diferente de 'ok'.")
-              print("Verificar a configuração de acesso e o roteamento da publicação.")
+          destino = pagina.url.lower()
+          corpo = pagina.text.lower()
+          if "/-/auth/app" in destino or "share.streamlit.io/-/auth/app" in destino:
+              raise SystemExit("BLOQUEIO CONFIRMADO: página principal redirecionou visitante anônimo para autenticação do Streamlit Cloud.")
+          pagina.raise_for_status()
+          assert "text/html" in pagina.headers.get("content-type", "").lower(), "A página principal não retornou HTML."
+          assert len(pagina.content) > 500, "A página principal retornou conteúdo vazio ou muito pequeno."
+          assert "streamlit" in corpo or "stroot" in corpo, "A resposta não parece ser a página do aplicativo Streamlit."
+          print("\\nRESULTADO: página principal acessível sem autenticação.")
+
+          # Diagnósticos complementares. Não reprovam a publicação isoladamente:
+          # endpoints técnicos podem variar entre versões do Streamlit Cloud.
+          for caminho in ("/_stcore/health", "/~/+/_stcore/health"):
+              try:
+                  resp = sessao.get(base + caminho, timeout=(10, 30), allow_redirects=False)
+                  print(f"DIAGNÓSTICO {caminho}: HTTP {resp.status_code}; Location={resp.headers.get('location')}; corpo={resp.text[:160]!r}")
+              except requests.RequestException as erro:
+                  print(f"DIAGNÓSTICO {caminho}: indisponível ({erro})")
           PY
