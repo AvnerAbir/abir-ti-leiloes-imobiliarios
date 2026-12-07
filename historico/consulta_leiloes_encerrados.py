@@ -145,7 +145,7 @@ def _historico_da_base_ativa(pasta_app, hoje):
     return saida.reset_index(drop=True)
 
 
-def mostrar_consulta_historica(pasta_app):
+def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
     st.markdown("""
     <div class="abir-header">
       <div class="abir-logo">ABIR TI</div>
@@ -199,13 +199,14 @@ def mostrar_consulta_historica(pasta_app):
     if df.empty:
         st.info("Ainda não há registros históricos confirmados nem anúncios com datas de praça vencidas na base ativa. Nenhum resultado foi inventado.")
         st.markdown("**Campos previstos para cada registro:** localização, portal, leiloeiro, modalidade, data de encerramento, resultado, avaliação, valores de praça, valor de arrematação, desconto e links de comprovação.")
-        st.download_button(
-            "Baixar modelo da base histórica (CSV)",
-            data=(";".join(COLUNAS) + "\n").encode("utf-8-sig"),
-            file_name="modelo_base_leiloes_encerrados.csv",
-            mime="text/csv",
-            use_container_width=True
-        )
+        if permitir_exportacao:
+            st.download_button(
+                "Baixar modelo da base histórica (CSV)",
+                data=(";".join(COLUNAS) + "\n").encode("utf-8-sig"),
+                file_name="modelo_base_leiloes_encerrados.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
         return
 
     st.caption(f"Período considerado: {inicio_periodo.strftime('%d/%m/%Y')} a {hoje.strftime('%d/%m/%Y')}")
@@ -243,12 +244,13 @@ def mostrar_consulta_historica(pasta_app):
     if filtrado.empty:
         st.info("Nenhum registro corresponde aos filtros selecionados.")
         return
-    st.download_button(
-        "Baixar resultados filtrados (CSV)",
-        data=filtrado.drop(columns=["_data_filtro"], errors="ignore").to_csv(index=False, sep=";").encode("utf-8-sig"),
-        file_name="consulta_leiloes_encerrados.csv",
-        mime="text/csv"
-    )
+    if permitir_exportacao:
+        st.download_button(
+            "Baixar resultados filtrados (CSV)",
+            data=filtrado.drop(columns=["_data_filtro"], errors="ignore").to_csv(index=False, sep=";").encode("utf-8-sig"),
+            file_name="consulta_leiloes_encerrados.csv",
+            mime="text/csv"
+        )
     por_pagina = 20
     paginas = max(1, math.ceil(total / por_pagina))
     pagina = st.selectbox("Página", list(range(1, paginas + 1)), key="hist_pagina") if paginas > 1 else 1
