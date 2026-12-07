@@ -432,3 +432,10 @@ def test_historico_recupera_pracas_vencidas_sem_inventar_arrematacao(tmp_path):
     assert registro["Link_Anuncio"] == "https://example.com/imovel/1"
     assert "não há comprovação de arrematação" in registro["Observacoes"]
 
+def test_data_de_praca_com_horario_e_interpretada_corretamente():
+    from historico.consulta_leiloes_encerrados import _data_evento
+
+    assert _data_evento("01/12/26 às 10h50") == pd.Timestamp("2026-12-01")
+    assert _data_evento("2026-12-01") == pd.Timestamp("2026-12-01")
+    assert pd.isna(_data_evento("data não informada"))
+
