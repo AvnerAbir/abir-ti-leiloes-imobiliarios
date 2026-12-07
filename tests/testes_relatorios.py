@@ -411,15 +411,24 @@ def test_historico_recupera_pracas_vencidas_sem_inventar_arrematacao(tmp_path):
             "Data_Segunda_Praca": "",
             "Link": "https://example.com/imovel/3",
         },
+        {
+            "Site_Origem": "Banco", "Modalidade": "Leilão SFI",
+            "Codigo_Imovel": "SFI-ENCERRADO", "Estado": "DF",
+            "Municipio": "Brasília",
+            "Data_Primeira_Praca": "20/10/2026 às 10h00",
+            "Data_Segunda_Praca": "",
+            "Link": "https://example.com/imovel/4",
+        },
     ])
     base.to_csv(pasta_coleta / "base_consolidada_com_caixa.csv", index=False)
 
     resultado = _historico_da_base_ativa(tmp_path, pd.Timestamp("2026-12-07"))
 
-    assert len(resultado) == 1
-    assert resultado.iloc[0]["Codigo_Imovel"] == "VENCIDO-1"
-    assert resultado.iloc[0]["Data_Encerramento"] == "01/12/2026"
-    assert resultado.iloc[0]["Resultado"] == "Encerrado — resultado não verificado"
-    assert resultado.iloc[0]["Link_Anuncio"] == "https://example.com/imovel/1"
-    assert "não há comprovação de arrematação" in resultado.iloc[0]["Observacoes"]
+    assert len(resultado) == 2
+    assert set(resultado["Codigo_Imovel"]) == {"VENCIDO-1", "SFI-ENCERRADO"}
+    registro = resultado.loc[resultado["Codigo_Imovel"] == "VENCIDO-1"].iloc[0]
+    assert registro["Data_Encerramento"] == "01/12/2026"
+    assert registro["Resultado"] == "Encerrado — resultado não verificado"
+    assert registro["Link_Anuncio"] == "https://example.com/imovel/1"
+    assert "não há comprovação de arrematação" in registro["Observacoes"]
 
