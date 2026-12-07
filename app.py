@@ -44,7 +44,6 @@ if _share_id:
             repo=st.secrets.get("github_repo", "abir-ti-leiloes-imobiliarios"),
             branch=st.secrets.get("github_branch", "main"),
         )
-        st.set_page_config(page_title="Relatório compartilhado | ABIR TI", page_icon="🏠", layout="wide")
         if _resultado_share.get("ok"):
             st.components.v1.html(_resultado_share["html"], height=1100, scrolling=True)
         else:
