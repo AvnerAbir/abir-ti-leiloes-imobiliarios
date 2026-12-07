@@ -27,7 +27,7 @@ jobs:
       - name: Instalar dependências
         run: |
           python -m pip install --upgrade pip
-          pip install pandas requests python-docx "qrcode[pil]" pytest streamlit openpyxl
+          pip install pandas requests python-docx "qrcode[pil]" pytest streamlit openpyxl cryptography
       - name: Executar testes automatizados
         run: PYTHONPATH=. pytest -q -s tests/testes_relatorios.py
       - name: Testar interface Streamlit e cliques dos relatórios com geradores isolados
