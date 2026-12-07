@@ -46,7 +46,20 @@ def _get(token: str, owner: str, repo: str, path: str, branch: str):
     if response.status_code != 200:
         raise RuntimeError(f"Falha ao consultar armazenamento do relatório (HTTP {response.status_code}).")
     item = response.json()
-    return base64.b64decode(item["content"]), item["sha"]
+    conteudo = (item.get("content") or "").strip()
+    if conteudo:
+        raw = base64.b64decode(conteudo)
+    else:
+        # A API Contents omite o campo content em arquivos maiores que 1 MB.
+        # Como o repositório é público, baixa somente o ciphertext pelo raw URL.
+        download_url = item.get("download_url")
+        if not download_url:
+            raise RuntimeError("O armazenamento não retornou o conteúdo do relatório.")
+        download = requests.get(download_url, headers=_headers(token), timeout=(10, 60))
+        if download.status_code != 200:
+            raise RuntimeError(f"Falha ao baixar o arquivo criptografado (HTTP {download.status_code}).")
+        raw = download.content
+    return raw, item["sha"]
 
 
 def _put(token: str, owner: str, repo: str, path: str, content: bytes,
