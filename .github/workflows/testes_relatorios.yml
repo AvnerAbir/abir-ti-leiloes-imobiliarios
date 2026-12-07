@@ -42,7 +42,19 @@ jobs:
           word.gerar_relatorio = lambda dados, **kwargs: b"ABIR-TI-DOCX-SINTETICO"
           html.gerar_relatorio_html = lambda dados: "<!doctype html><html><body>ABIR TI TESTE</body></html>"
 
-          app = AppTest.from_file("app.py", default_timeout=60).run()
+          # A cópia temporária libera o login somente no teste automatizado.
+          # O app.py publicado permanece com autenticação obrigatória.
+          from pathlib import Path
+          origem_app = Path("app.py")
+          app_teste = Path("app_teste_sem_login.py")
+          codigo_teste = origem_app.read_text(encoding="utf-8")
+          codigo_teste = codigo_teste.replace(
+              "MODO_TESTE_SEM_LOGIN = False",
+              "MODO_TESTE_SEM_LOGIN = True",
+              1,
+          )
+          app_teste.write_text(codigo_teste, encoding="utf-8")
+          app = AppTest.from_file(str(app_teste), default_timeout=60).run()
           assert not app.exception, [str(e.value) for e in app.exception]
           assert any("ABIR TI" in str(item.value) for item in app.markdown), "Cabeçalho ABIR TI não foi renderizado."
 
@@ -70,6 +82,7 @@ jobs:
           assert any("Relatório HTML gerado" in str(item.value) for item in app.success), "Clique do HTML não gerou confirmação."
           assert any(item.key == "download_relatorio_html_abir_v2" for item in app.download_button), "Download do HTML não apareceu."
           print("APPTEST: interface carregou, seleção de imóvel funcionou e os botões Word/HTML geraram os downloads sintéticos.")
+          app_teste.unlink(missing_ok=True)
           PY
       - name: Compilar todos os módulos
         run: python -m compileall -q app.py relatorios tests
