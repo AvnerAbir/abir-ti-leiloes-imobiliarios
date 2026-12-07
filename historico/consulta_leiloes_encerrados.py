@@ -171,8 +171,22 @@ def mostrar_consulta_historica(pasta_app):
     if not derivados.empty:
         df = pd.concat([df, derivados], ignore_index=True)
     if not df.empty:
-        chaves = df["ID_Registro"].astype(str).str.strip()
-        df = df.loc[~chaves.duplicated(keep="first")].copy()
+        # Arquivos históricos antigos podem não ter ID_Registro preenchido.
+        # Usa uma chave composta para não colapsar todos os registros vazios em um só.
+        chaves = []
+        for indice, registro in df.iterrows():
+            chave = _texto(registro.get("ID_Registro"))
+            if not chave:
+                partes = [
+                    _texto(registro.get("Site_Origem")),
+                    _texto(registro.get("Codigo_Imovel")),
+                    _texto(registro.get("Codigo_Leilao")),
+                    _texto(registro.get("Numero_Lote")),
+                    _texto(registro.get("Link_Anuncio")),
+                ]
+                chave = "|".join(parte for parte in partes if parte)
+            chaves.append(chave or f"SEM_ID_{indice}")
+        df = df.loc[~pd.Series(chaves, index=df.index).duplicated(keep="first")].copy()
 
     if not df.empty:
         datas = pd.to_datetime(df["Data_Encerramento"], dayfirst=True, errors="coerce")
