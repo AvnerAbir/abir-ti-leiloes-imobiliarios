@@ -78,6 +78,17 @@ def _historico_da_base_ativa(pasta_app, hoje):
     except Exception:
         return pd.DataFrame(columns=COLUNAS)
 
+    # Mantém somente modalidades explicitamente identificadas como leilão.
+    if "Modalidade" in atual.columns:
+        modalidade = atual["Modalidade"].astype(str).str.casefold()
+        eh_leilao = modalidade.str.contains(
+            r"judicial|extrajudicial|leil[aã]o|\\bsfi\\b",
+            regex=True, na=False
+        )
+        atual = atual.loc[eh_leilao].copy()
+    if atual.empty:
+        return pd.DataFrame(columns=COLUNAS)
+
     col_datas = [
         c for c in ("Data_Primeira_Praca", "Data_Segunda_Praca", "Data_Lance_Inicial")
         if c in atual.columns
@@ -140,7 +151,7 @@ def mostrar_consulta_historica(pasta_app):
     </div>
     """, unsafe_allow_html=True)
     st.markdown('<h3 class="section-title">Leilões encerrados — últimos 5 anos</h3>', unsafe_allow_html=True)
-    st.caption("Período móvel de cinco anos. Registros cancelados, suspensos, retirados e sem lance vencedor permanecem identificados separadamente; não são tratados como arrematações.")
+    st.caption("Período móvel de cinco anos. A consulta combina registros históricos confirmados com anúncios da base ativa cuja última data de praça venceu. Esses últimos aparecem como resultado não verificado: data vencida não comprova arrematação, cancelamento ou retirada. A cobertura histórica não é um arquivo completo de todos os leilões realizados no Brasil.")
     caminho = Path(pasta_app) / "historico" / "base_leiloes_encerrados.csv"
     if not caminho.exists():
         st.error("A estrutura da base histórica não foi encontrada.")
