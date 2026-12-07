@@ -97,8 +97,8 @@ def publicar_relatorio_html(
     """Armazena HTML cifrado e retorna link com limite de três aberturas."""
     if not isinstance(html, str) or "<!doctype html>" not in html[:200].lower():
         raise ValueError("O conteúdo recebido não é um relatório HTML válido.")
-    cipher = _fernet(encryption_key)
     _headers(token)
+    cipher = _fernet(encryption_key)
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", owner or "") or not re.fullmatch(r"[A-Za-z0-9_.-]+", repo or ""):
         raise ValueError("Configuração do repositório inválida.")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", branch or ""):
