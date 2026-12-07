@@ -30,6 +30,33 @@ st.set_page_config(
 )
 
 
+# Links externos de relatórios: acesso limitado e independente do login.
+# O conteúdo é criptografado antes de ser armazenado no GitHub público.
+_share_id = st.query_params.get("compartilhar")
+if _share_id:
+    try:
+        from relatorios.publicador_html_github import abrir_relatorio_compartilhado
+        _resultado_share = abrir_relatorio_compartilhado(
+            str(_share_id),
+            token=st.secrets.get("github_token", ""),
+            encryption_key=st.secrets.get("share_encryption_key", ""),
+            owner=st.secrets.get("github_owner", "AvnerAbir"),
+            repo=st.secrets.get("github_repo", "abir-ti-leiloes-imobiliarios"),
+            branch=st.secrets.get("github_branch", "main"),
+        )
+        st.set_page_config(page_title="Relatório compartilhado | ABIR TI", page_icon="🏠", layout="wide")
+        if _resultado_share.get("ok"):
+            st.components.v1.html(_resultado_share["html"], height=1100, scrolling=True)
+        else:
+            st.title("ABIR TI · Relatório compartilhado")
+            st.warning(_resultado_share.get("mensagem", "Este link não está disponível."))
+            st.caption("Solicite ao responsável um novo link de compartilhamento.")
+    except Exception:
+        st.title("ABIR TI · Relatório compartilhado")
+        st.error("Não foi possível validar este link. Ele pode estar expirado ou indisponível.")
+    st.stop()
+
+
 # ==========================================================
 # IDENTIDADE VISUAL
 # ==========================================================
@@ -1157,9 +1184,9 @@ else:
                 "violência letal municipal no Ipea/Atlas; acrescenta registros SINESP quando a base local estiver disponível. "
                 "Não executa geocodificação nem pesquisa de serviços no entorno. Inclui links para anúncio e mapa."
             )
-            st.warning(
-                "O link público permite que qualquer pessoa que o receba visualize o relatório. "
-                "Nesta fase, o arquivo também ficará armazenado no repositório público do ABIR TI. "
+            st.info(
+                "O link compartilhado permite até 3 aberturas. O relatório é armazenado criptografado; "
+                "o conteúdo só é liberado após validação do limite de acesso. "
                 "Não inclua dados pessoais ou informações que não devam ser divulgadas."
             )
             if st.button(
@@ -1210,9 +1237,14 @@ else:
                                 owner=st.secrets.get("github_owner", "AvnerAbir"),
                                 repo=st.secrets.get("github_repo", "abir-ti-leiloes-imobiliarios"),
                                 branch=st.secrets.get("github_branch", "main"),
+                                encryption_key=st.secrets.get("share_encryption_key", ""),
+                                app_url=st.secrets.get(
+                                    "app_url",
+                                    "https://abir-ti-leiloes-imobiliarios-dt2e5dm7ftryzzsv8w32uh.streamlit.app/"
+                                ),
                             )
                         st.session_state["abir_html_link_publico"] = link_publico
-                        st.success("Relatório publicado. O link pode ser compartilhado.")
+                        st.success("Link criado com limite de 3 aberturas. Compartilhe somente o endereço gerado.")
                     except Exception as exc:
                         st.error(f"Não foi possível publicar o relatório: {type(exc).__name__}: {exc}")
                 link_publico_atual = st.session_state.get("abir_html_link_publico")
