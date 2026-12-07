@@ -309,20 +309,32 @@ def test_publicador_html_exige_token(monkeypatch):
         publicador.publicar_relatorio_html("<!doctype html><html></html>", token="")
 
 
-def test_publicador_html_cria_link_unico_e_envia_conteudo(monkeypatch):
+def test_publicador_html_cria_link_limitado_e_armazena_conteudo_cifrado(monkeypatch):
+    from cryptography.fernet import Fernet
     resposta = Mock(status_code=201)
-    monkeypatch.setattr(publicador.requests, "put", Mock(return_value=resposta))
+    resposta.json.return_value = {"content": {"sha": "sha-teste"}}
+    put = Mock(return_value=resposta)
+    monkeypatch.setattr(publicador.requests, "put", put)
+    chave = Fernet.generate_key().decode("ascii")
     link = publicador.publicar_relatorio_html(
         "<!doctype html><html><body>Teste</body></html>",
         token="token-de-teste",
+        encryption_key=chave,
+        app_url="https://abir-ti-leiloes-imobiliarios-dt2e5dm7ftryzzsv8w32uh.streamlit.app",
     )
-    chamada = publicador.requests.put.call_args
-    assert chamada.args[0].startswith("https://api.github.com/repos/AvnerAbir/")
-    assert chamada.kwargs["headers"]["Authorization"] == "Bearer token-de-teste"
-    assert chamada.kwargs["json"]["message"].startswith("Publica relatório HTML")
-    assert chamada.kwargs["json"]["content"]
-    assert link.startswith("https://raw.githack.com/AvnerAbir/abir-ti-leiloes-imobiliarios/main/relatorios_publicos/")
-    assert link.endswith(".html")
+    assert put.call_count == 2
+    chamada_arquivo, chamada_controle = put.call_args_list
+    assert chamada_arquivo.args[0].startswith("https://api.github.com/repos/AvnerAbir/")
+    assert chamada_arquivo.kwargs["headers"]["Authorization"] == "Bearer token-de-teste"
+    assert chamada_arquivo.kwargs["json"]["message"].startswith("Armazena relatório cifrado")
+    cifrado = __import__("base64").b64decode(chamada_arquivo.kwargs["json"]["content"])
+    assert Fernet(chave.encode()).decrypt(cifrado) == b"<!doctype html><html><body>Teste</body></html>"
+    controle = __import__("json").loads(__import__("base64").b64decode(
+        chamada_controle.kwargs["json"]["content"]
+    ))
+    assert controle["limite"] == 3 and controle["acessos"] == 0
+    assert controle["revogado"] is False
+    assert re.fullmatch(r"https://abir-ti-leiloes-imobiliarios-dt2e5dm7ftryzzsv8w32uh.streamlit.app/\\?compartilhar=[a-f0-9]{48}", link)
 
 
 def test_classificacao_criminalidade_faixas_abir():
