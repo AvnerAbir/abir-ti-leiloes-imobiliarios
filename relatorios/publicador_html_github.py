@@ -1,69 +1,176 @@
-"""Publica relatórios HTML individuais no repositório público do ABIR TI.
+"""Publicação protegida de relatórios HTML ABIR TI.
 
-O token deve ser armazenado em Streamlit Community Cloud > App settings > Secrets.
-Nunca colocar o token neste arquivo nem no repositório.
+Os relatórios são criptografados antes de serem armazenados no GitHub.
+O acesso é servido pelo Streamlit e contado de forma persistente no GitHub.
 """
 from __future__ import annotations
 
 import base64
+import json
 import re
 import uuid
+from datetime import datetime, timezone
+from urllib.parse import quote
 
 import requests
+import streamlit as st
+from cryptography.fernet import Fernet, InvalidToken
+
+API = "https://api.github.com"
+LIMITE_ACESSOS = 3
+ID_RE = re.compile(r"^[a-f0-9]{48}$")
+
+
+def _headers(token: str) -> dict:
+    if not token or not str(token).strip():
+        raise RuntimeError("Falta configurar github_token nos Secrets do Streamlit.")
+    return {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
+
+def _url(owner: str, repo: str, path: str) -> str:
+    safe_path = "/".join(quote(part, safe="") for part in path.split("/"))
+    return f"{API}/repos/{owner}/{repo}/contents/{safe_path}"
+
+
+def _get(token: str, owner: str, repo: str, path: str, branch: str):
+    response = requests.get(
+        _url(owner, repo, path), headers=_headers(token),
+        params={"ref": branch}, timeout=(10, 30)
+    )
+    if response.status_code == 404:
+        return None
+    if response.status_code != 200:
+        raise RuntimeError(f"Falha ao consultar armazenamento do relatório (HTTP {response.status_code}).")
+    item = response.json()
+    return base64.b64decode(item["content"]), item["sha"]
+
+
+def _put(token: str, owner: str, repo: str, path: str, content: bytes,
+         branch: str, message: str, sha: str | None = None):
+    body = {
+        "message": message,
+        "content": base64.b64encode(content).decode("ascii"),
+        "branch": branch,
+    }
+    if sha:
+        body["sha"] = sha
+    response = requests.put(
+        _url(owner, repo, path), headers=_headers(token),
+        json=body, timeout=(10, 45)
+    )
+    if response.status_code not in (200, 201):
+        raise RuntimeError(f"Falha ao atualizar controle do link (HTTP {response.status_code}).")
+    return response.json()
+
+
+def _fernet(key: str) -> Fernet:
+    if not key:
+        raise RuntimeError("Falta configurar share_encryption_key nos Secrets do Streamlit.")
+    try:
+        return Fernet(key.encode("ascii"))
+    except Exception as exc:
+        raise RuntimeError("share_encryption_key inválida. Use uma chave Fernet válida.") from exc
 
 
 def publicar_relatorio_html(
-    html: str,
-    *,
-    token: str,
-    owner: str = "AvnerAbir",
-    repo: str = "abir-ti-leiloes-imobiliarios",
-    branch: str = "main",
+    html: str, *, token: str, owner: str = "AvnerAbir",
+    repo: str = "abir-ti-leiloes-imobiliarios", branch: str = "main",
+    encryption_key: str = "", app_url: str = "",
 ) -> str:
-    """Grava um HTML com nome aleatório e retorna um endereço público de visualização."""
-    if not token or not str(token).strip():
-        raise RuntimeError(
-            "Falta configurar o segredo github_token no Streamlit Cloud. "
-            "Crie um token do GitHub com acesso somente ao conteúdo deste repositório "
-            "e permissão Contents: Read and write."
-        )
+    """Armazena HTML cifrado e retorna link com limite de três aberturas."""
     if not isinstance(html, str) or "<!doctype html>" not in html[:200].lower():
         raise ValueError("O conteúdo recebido não é um relatório HTML válido.")
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+", owner or ""):
-        raise ValueError("Proprietário do repositório inválido.")
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+", repo or ""):
-        raise ValueError("Nome do repositório inválido.")
+    cipher = _fernet(encryption_key)
+    _headers(token)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", owner or "") or not re.fullmatch(r"[A-Za-z0-9_.-]+", repo or ""):
+        raise ValueError("Configuração do repositório inválida.")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", branch or ""):
         raise ValueError("Branch inválida.")
+    if not (app_url or "").strip().startswith("https://"):
+        raise RuntimeError("Configure app_url com o endereço HTTPS da aplicação Streamlit.")
 
-    report_id = uuid.uuid4().hex
-    path = f"relatorios_publicos/relatorio_{report_id}.html"
-    api_url = f"https://api.github.com/repos/{owner}/{repo}/contents/{path}"
-    encoded = base64.b64encode(html.encode("utf-8")).decode("ascii")
-    response = requests.put(
-        api_url,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "Authorization": f"Bearer {token}",
-            "X-GitHub-Api-Version": "2022-11-28",
-        },
-        json={
-            "message": f"Publica relatório HTML compartilhável {report_id[:12]}",
-            "content": encoded,
-            "branch": branch,
-        },
-        timeout=(10, 60),
-    )
-    if response.status_code not in (200, 201):
-        if response.status_code in (401, 403):
-            raise RuntimeError(
-                "O GitHub recusou a publicação. Confira se o token está válido "
-                "e possui permissão Contents: Read and write neste repositório."
-            )
-        raise RuntimeError(
-            f"GitHub não aceitou a publicação (HTTP {response.status_code}). "
-            "Verifique a conexão e as permissões do repositório."
-        )
+    report_id = uuid.uuid4().hex + uuid.uuid4().hex[:16]
+    root = f"relatorios_compartilhados/{report_id}"
+    encrypted_path = root + ".enc"
+    metadata_path = root + ".json"
+    encrypted = cipher.encrypt(html.encode("utf-8"))
+    metadata = {
+        "id": report_id, "limite": LIMITE_ACESSOS, "acessos": 0,
+        "revogado": False, "arquivo": encrypted_path,
+        "criado_em": datetime.now(timezone.utc).isoformat(),
+    }
+    _put(token, owner, repo, encrypted_path, encrypted, branch,
+         f"Armazena relatório cifrado {report_id[:12]}")
+    _put(token, owner, repo, metadata_path,
+         json.dumps(metadata, ensure_ascii=False, indent=2).encode("utf-8"),
+         branch, f"Cria controle de acesso {report_id[:12]}")
+    return f"{app_url.rstrip('/')}/?compartilhar={report_id}"
 
-    # O serviço raw.githack.com apresenta o arquivo HTML diretamente no navegador.
-    return f"https://raw.githack.com/{owner}/{repo}/{branch}/{path}"
+
+def _ler_metadata(token: str, owner: str, repo: str, path: str, branch: str):
+    item = _get(token, owner, repo, path, branch)
+    if not item:
+        return None, None
+    raw, sha = item
+    try:
+        return json.loads(raw.decode("utf-8")), sha
+    except Exception as exc:
+        raise RuntimeError("Metadados do compartilhamento inválidos.") from exc
+
+
+def abrir_relatorio_compartilhado(
+    report_id: str, *, token: str, encryption_key: str,
+    owner: str = "AvnerAbir", repo: str = "abir-ti-leiloes-imobiliarios",
+    branch: str = "main",
+) -> dict:
+    """Registra no máximo uma abertura por sessão e só então libera o HTML."""
+    if not ID_RE.fullmatch(report_id or ""):
+        return {"ok": False, "mensagem": "Link inválido."}
+    cipher = _fernet(encryption_key)
+    meta_path = f"relatorios_compartilhados/{report_id}.json"
+    session_key = f"abir_share_consumido_{report_id}"
+    counted = bool(st.session_state.get(session_key, False))
+
+    metadata = None
+    for tentativa in range(4):
+        metadata, sha = _ler_metadata(token, owner, repo, meta_path, branch)
+        if not metadata or metadata.get("revogado"):
+            return {"ok": False, "mensagem": "Este link foi revogado ou não existe."}
+        limite = int(metadata.get("limite", LIMITE_ACESSOS))
+        acessos = int(metadata.get("acessos", 0))
+        if not counted:
+            if acessos >= limite:
+                return {"ok": False, "mensagem": "Este link atingiu o limite de 3 aberturas."}
+            metadata["acessos"] = acessos + 1
+            try:
+                _put(
+                    token, owner, repo, meta_path,
+                    json.dumps(metadata, ensure_ascii=False, indent=2).encode("utf-8"),
+                    branch, f"Registra acesso {report_id[:12]}", sha=sha
+                )
+                st.session_state[session_key] = True
+                break
+            except RuntimeError:
+                if tentativa == 3:
+                    return {"ok": False, "mensagem": "Não foi possível confirmar o acesso. Tente novamente."}
+                continue
+        break
+
+    file_path = metadata.get("arquivo", "")
+    if file_path != f"relatorios_compartilhados/{report_id}.enc":
+        return {"ok": False, "mensagem": "Referência do relatório inválida."}
+    item = _get(token, owner, repo, file_path, branch)
+    if not item:
+        return {"ok": False, "mensagem": "O relatório não está disponível."}
+    encrypted, _ = item
+    try:
+        html = cipher.decrypt(encrypted).decode("utf-8")
+    except (InvalidToken, UnicodeDecodeError):
+        return {"ok": False, "mensagem": "Não foi possível validar o conteúdo deste relatório."}
+    if "<!doctype html>" not in html[:200].lower():
+        return {"ok": False, "mensagem": "O conteúdo do relatório é inválido."}
+    return {"ok": True, "html": html}
