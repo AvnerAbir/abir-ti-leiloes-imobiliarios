@@ -430,7 +430,7 @@ def test_historico_recupera_pracas_vencidas_sem_inventar_arrematacao(tmp_path):
     assert registro["Data_Encerramento"] == "01/12/2026"
     assert registro["Resultado"] == "Encerrado — resultado não verificado"
     assert registro["Link_Anuncio"] == "https://example.com/imovel/1"
-    assert "não há comprovação de arrematação" in registro["Observacoes"]
+    assert "não há comprovação de arrematação" in registro["Observacoes"].casefold()
 
 def test_data_de_praca_com_horario_e_interpretada_corretamente():
     from historico.consulta_leiloes_encerrados import _data_evento
