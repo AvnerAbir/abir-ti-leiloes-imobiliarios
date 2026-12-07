@@ -452,3 +452,84 @@ def test_data_de_praca_com_horario_e_interpretada_corretamente():
     assert _data_evento("2026-12-01") == pd.Timestamp("2026-12-01")
     assert pd.isna(_data_evento("data não informada"))
 
+
+
+def test_link_compartilhado_limita_tres_sessoes_e_refresh_nao_consumo(monkeypatch):
+    from cryptography.fernet import Fernet
+
+    report_id = "a" * 48
+    chave = Fernet.generate_key()
+    html = b"<!doctype html><html><body>Relatorio protegido</body></html>"
+    cifrado = Fernet(chave).encrypt(html)
+    estado = {
+        "metadata": {
+            "id": report_id, "limite": 3, "acessos": 0,
+            "revogado": False,
+            "arquivo": f"relatorios_compartilhados/{report_id}.enc",
+        },
+        "sha": "sha-0",
+    }
+    monkeypatch.setattr(publicador, "_headers", lambda token: {})
+    monkeypatch.setattr(publicador, "_ler_metadata",
+                        lambda *args: (dict(estado["metadata"]), estado["sha"]))
+    monkeypatch.setattr(publicador, "_get",
+                        lambda *args: (cifrado, "blob-sha"))
+    def put(token, owner, repo, path, content, branch, message, sha=None):
+        assert sha == estado["sha"]
+        estado["metadata"] = __import__("json").loads(content.decode("utf-8"))
+        estado["sha"] = f"sha-{estado['metadata']['acessos']}"
+    monkeypatch.setattr(publicador, "_put", put)
+
+    sessao = {}
+    monkeypatch.setattr(publicador.st, "session_state", sessao)
+    primeira = publicador.abrir_relatorio_compartilhado(
+        report_id, token="token", encryption_key=chave.decode()
+    )
+    assert primeira["ok"] and estado["metadata"]["acessos"] == 1
+
+    # Atualizar a página na mesma sessão não consome outra abertura.
+    segunda = publicador.abrir_relatorio_compartilhado(
+        report_id, token="token", encryption_key=chave.decode()
+    )
+    assert segunda["ok"] and estado["metadata"]["acessos"] == 1
+
+    # Duas novas sessões podem abrir; a quarta sessão é bloqueada.
+    for esperado in (2, 3):
+        monkeypatch.setattr(publicador.st, "session_state", {})
+        resultado = publicador.abrir_relatorio_compartilhado(
+            report_id, token="token", encryption_key=chave.decode()
+        )
+        assert resultado["ok"] and estado["metadata"]["acessos"] == esperado
+
+    monkeypatch.setattr(publicador.st, "session_state", {})
+    bloqueado = publicador.abrir_relatorio_compartilhado(
+        report_id, token="token", encryption_key=chave.decode()
+    )
+    assert not bloqueado["ok"]
+    assert "limite de 3" in bloqueado["mensagem"]
+    assert estado["metadata"]["acessos"] == 3
+
+
+def test_link_compartilhado_nao_consume_acesso_se_arquivo_invalido(monkeypatch):
+    from cryptography.fernet import Fernet
+
+    report_id = "b" * 48
+    chave = Fernet.generate_key()
+    estado = {
+        "id": report_id, "limite": 3, "acessos": 0,
+        "revogado": False,
+        "arquivo": f"relatorios_compartilhados/{report_id}.enc",
+    }
+    monkeypatch.setattr(publicador, "_headers", lambda token: {})
+    monkeypatch.setattr(publicador, "_ler_metadata", lambda *args: (dict(estado), "sha-0"))
+    monkeypatch.setattr(publicador, "_get", lambda *args: (b"conteudo-corrompido", "blob"))
+    put = Mock()
+    monkeypatch.setattr(publicador, "_put", put)
+    monkeypatch.setattr(publicador.st, "session_state", {})
+
+    resultado = publicador.abrir_relatorio_compartilhado(
+        report_id, token="token", encryption_key=chave.decode()
+    )
+    assert not resultado["ok"]
+    assert put.call_count == 0
+    assert estado["acessos"] == 0
