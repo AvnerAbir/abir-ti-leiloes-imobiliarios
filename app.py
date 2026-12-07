@@ -372,22 +372,36 @@ def numero_formatado(valor):
 
 
 # ==========================================================
-# AUTENTICACAO
+# AUTENTICACAO E MENU PRINCIPAL
 # ==========================================================
 
 verificar_acesso()
 
-
-# ==========================================================
-# CARREGAR DADOS
-# ==========================================================
-
-df = carregar_imoveis()
+# O modo de consulta precisa ser definido antes de qualquer referência
+# a ele. A área histórica também não deve carregar a base ativa.
+with st.sidebar:
+    st.markdown("## ABIR TI")
+    st.caption("Inteligência em leilões imobiliários")
+    modo_consulta = st.radio(
+        "Área de consulta",
+        ["Imóveis disponíveis", "Leilões encerrados — últimos 5 anos"],
+        index=0,
+        key="abir_modo_consulta"
+    )
+    st.divider()
+    if not MODO_TESTE_SEM_LOGIN:
+        if st.button("Sair da plataforma", use_container_width=True):
+            st.session_state["autenticado"] = False
+            st.session_state["perfil_atual"] = None
+            st.rerun()
 
 if modo_consulta == "Leilões encerrados — últimos 5 anos":
     from historico.consulta_leiloes_encerrados import mostrar_consulta_historica
     mostrar_consulta_historica(PASTA)
     st.stop()
+
+# A base de oportunidades atuais só é carregada quando essa área é escolhida.
+df = carregar_imoveis()
 
 if df.empty:
 
@@ -513,31 +527,11 @@ if st.session_state.get("perfil_atual"):
 
 
 # ==========================================================
-# MENU LATERAL
+# FILTROS DA ÁREA DE IMÓVEIS DISPONÍVEIS
 # ==========================================================
 
 with st.sidebar:
-
-    st.markdown("## ABIR TI")
-
-    st.caption("Inteligência em leilões imobiliários")
-
-    modo_consulta = st.radio(
-        "Área de consulta",
-        ["Imóveis disponíveis", "Leilões encerrados — últimos 5 anos"],
-        index=0,
-        key="abir_modo_consulta"
-    )
-
-    st.divider()
-
     st.subheader("Filtros de pesquisa")
-
-    if not MODO_TESTE_SEM_LOGIN:
-        if st.button("Sair da plataforma", use_container_width=True):
-            st.session_state["autenticado"] = False
-            st.session_state["perfil_atual"] = None
-            st.rerun()
 
 
 # ==========================================================
