@@ -126,6 +126,78 @@
       "tipo": "portal_bancario",
       "situacao": "mapear_canal_oficial",
       "periodo": "Histórico de 5 anos não confirmado"
+    },
+    {
+      "id": "leilao_aqui",
+      "nome": "Leilão Aqui — resultados",
+      "url": null,
+      "tipo": "portal_de_leiloes",
+      "situacao": "localizar_url_oficial_e_validar_historico",
+      "periodo": "Histórico 2021–2026 não confirmado"
+    },
+    {
+      "id": "busca_leiloes",
+      "nome": "Busca Leilões — encerrados",
+      "url": null,
+      "tipo": "agregador",
+      "situacao": "localizar_url_oficial_e_validar_historico",
+      "periodo": "Histórico 2021–2026 não confirmado"
+    },
+    {
+      "id": "capta",
+      "nome": "Capta Leilões",
+      "url": null,
+      "tipo": "agregador",
+      "situacao": "localizar_url_oficial_e_validar_historico",
+      "periodo": "Histórico 2021–2026 não confirmado"
+    },
+    {
+      "id": "bidhero",
+      "nome": "BidHero",
+      "url": null,
+      "tipo": "agregador",
+      "situacao": "localizar_url_oficial_e_validar_historico",
+      "periodo": "Histórico 2021–2026 não confirmado"
+    },
+    {
+      "id": "imoveis_leilao",
+      "nome": "Imóveis e Leilão",
+      "url": null,
+      "tipo": "agregador",
+      "situacao": "localizar_url_oficial_e_validar_historico",
+      "periodo": "Histórico 2021–2026 não confirmado"
+    },
+    {
+      "id": "eu_leilao",
+      "nome": "EU Leilão",
+      "url": null,
+      "tipo": "portal_de_leiloes",
+      "situacao": "localizar_url_oficial_e_validar_historico",
+      "periodo": "Histórico 2021–2026 não confirmado"
+    },
+    {
+      "id": "pestana",
+      "nome": "Pestana Leilões",
+      "url": "https://www.pestanaleiloes.com.br/",
+      "tipo": "leiloeiro",
+      "situacao": "validar_url_e_historico",
+      "periodo": "Histórico 2021–2026 não confirmado"
+    },
+    {
+      "id": "banco_inter",
+      "nome": "Banco Inter — imóveis",
+      "url": "https://www.bancointer.com.br/",
+      "tipo": "portal_bancario",
+      "situacao": "mapear_canal_oficial_e_historico",
+      "periodo": "Histórico 2021–2026 não confirmado"
+    },
+    {
+      "id": "banco_safra",
+      "nome": "Banco Safra — imóveis",
+      "url": null,
+      "tipo": "portal_bancario",
+      "situacao": "mapear_canal_oficial_e_historico",
+      "periodo": "Histórico 2021–2026 não confirmado"
     }
   ]
 }
