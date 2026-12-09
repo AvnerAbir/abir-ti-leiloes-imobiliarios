@@ -81,7 +81,7 @@ def main():
             cards[href] = card
         if page % 10 == 0:
             print(f"Páginas lidas: {page}/{total_pages}; fichas únicas: {len(cards)}")
-        time.sleep(0.45)
+        time.sleep(0.8)
 
     rows = []
     for n, (url, card) in enumerate(cards.items(), 1):
@@ -137,7 +137,7 @@ def main():
                 rows.append(row)
         if n % 100 == 0:
             print(f"Fichas detalhadas: {n}/{len(cards)}; registros 2021–2026 válidos: {len(rows)}")
-        time.sleep(0.35)
+        time.sleep(0.8)
 
     new = pd.DataFrame(rows, columns=COLS)
     if OUT.exists():
