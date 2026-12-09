@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Importa resultados individualizados publicados pela Hasta.
+
+A coleta é limitada ao catálogo público /vendidos. Cada registro mantém URL da
+ficha Hasta e URL do leiloeiro quando disponível. O valor só é tratado como
+arrematação quando aparece explicitamente no cartão de vendidos.
+"""
+from __future__ import annotations
+import re
+import time
+from pathlib import Path
+from urllib.parse import urljoin, urlparse
+import requests
+import pandas as pd
+from bs4 import BeautifulSoup
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "historico" / "base_leiloes_encerrados_complementar.csv"
+BASE = "https://hasta.com.br/vendidos"
+HEADERS = {"User-Agent": "ABIR-TI historical research bot/1.0 (public catalog; respectful rate limit)"}
+COLS = [
+    "ID_Registro","Codigo_Imovel","Codigo_Leilao","Numero_Lote","Site_Origem",
+    "Leiloeiro","Modalidade","Tipo_Imovel","Estado","Municipio","Bairro",
+    "Endereco","Data_Encerramento","Resultado","Valor_Avaliacao",
+    "Valor_Primeira_Praca","Valor_Segunda_Praca","Valor_Arrematacao",
+    "Desconto_Avaliacao_Percentual","Link_Anuncio","Link_Resultado",
+    "Fonte_Verificacao","Data_Verificacao","Observacoes"
+]
+SESSION = requests.Session()
+SESSION.headers.update(HEADERS)
+
+def get(url):
+    for attempt in range(4):
+        response = SESSION.get(url, timeout=35)
+        if response.status_code in (403, 429):
+            raise RuntimeError(f"Bloqueio HTTP {response.status_code}; coleta interrompida sem tentar contornar.")
+        if response.status_code >= 500:
+            time.sleep(2 ** attempt)
+            continue
+        response.raise_for_status()
+        return response.text
+    raise RuntimeError(f"Falha temporária ao acessar {url}")
+
+def clean(s):
+    return re.sub(r"\\s+", " ", s or "").strip()
+
+def money(text):
+    m = re.search(r"R\\$\\s*[\\d.]+,\\d{2}", text or "")
+    return m.group(0) if m else ""
+
+def find_card_text(anchor):
+    node = anchor
+    for _ in range(6):
+        if not getattr(node, "parent", None):
+            break
+        node = node.parent
+        txt = clean(node.get_text(" ", strip=True))
+        if "Arrematado por" in txt:
+            return txt
+    return clean(anchor.get_text(" ", strip=True))
+
+def main():
+    today = pd.Timestamp.now().strftime("%d/%m/%Y")
+    first = get(BASE)
+    soup = BeautifulSoup(first, "html.parser")
+    body_text = clean(soup.get_text(" ", strip=True))
+    pages = re.search(r"Página\\s+1\\s+de\\s+(\\d+)", body_text, re.I)
+    total_pages = int(pages.group(1)) if pages else 1
+    print(f"Catálogo Hasta: {total_pages} páginas")
+    cards = {}
+    for page in range(1, total_pages + 1):
+        html = first if page == 1 else get(f"{BASE}?pagina={page}")
+        page_soup = BeautifulSoup(html, "html.parser")
+        for a in page_soup.select('a[href*="/imovel/"]'):
+            href = urljoin(BASE, a.get("href", ""))
+            if not urlparse(href).netloc.endswith("hasta.com.br"):
+                continue
+            card = find_card_text(a)
+            if "Arrematado por" not in card:
+                continue
+            cards[href] = card
+        if page % 10 == 0:
+            print(f"Páginas lidas: {page}/{total_pages}; fichas únicas: {len(cards)}")
+        time.sleep(0.45)
+
+    rows = []
+    for n, (url, card) in enumerate(cards.items(), 1):
+        html = get(url)
+        detail = BeautifulSoup(html, "html.parser")
+        text = clean(detail.get_text(" ", strip=True))
+        title = clean(detail.find("h1").get_text(" ", strip=True)) if detail.find("h1") else clean(detail.title.get_text(" ", strip=True) if detail.title else "")
+        code = re.search(r"/imovel/(\\d+)", url)
+        loc = re.search(r"([^,|]+),\\s*([A-Z]{2})\\b", text)
+        city = loc.group(1).strip() if loc else ""
+        uf = loc.group(2) if loc else ""
+        neighborhood = ""
+        locline = re.search(r"📍\\s*([^,]+),\\s*([^,]+),\\s*([A-Z]{2})", text)
+        if locline:
+            neighborhood = locline.group(1).strip()
+            city = locline.group(2).strip()
+            uf = locline.group(3)
+        dates = re.findall(r"(?:1º|1ª|1o|1a|2º|2ª|2o|2a)\\s*(?:leilão|praça)[^0-9]{0,35}(\\d{2}/\\d{2}/\\d{4})", text, re.I)
+        dates += re.findall(r"(?:leilão|praça)[^0-9]{0,35}(\\d{2}/\\d{2}/\\d{4})", text, re.I)
+        event_date = dates[-1] if dates else ""
+        auctioneer = ""
+        mm = re.search(r"Leiloeiro\\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][^|]{2,70}?)(?:\\s+(?:Visão geral|Custos|Localização|Documentos)|$)", text)
+        if mm:
+            auctioneer = clean(mm.group(1))
+        official = ""
+        for a in detail.select("a[href]"):
+            label = clean(a.get_text(" ", strip=True)).casefold()
+            if "ver no site" in label or "site do leiloeiro" in label:
+                official = urljoin(url, a.get("href", ""))
+                break
+        row = {c:"" for c in COLS}
+        row.update({
+            "ID_Registro": "HASTA|" + (code.group(1) if code else url),
+            "Codigo_Imovel": code.group(1) if code else "",
+            "Site_Origem": "Hasta",
+            "Leiloeiro": auctioneer,
+            "Tipo_Imovel": title.split(" - ")[0].split("#")[0],
+            "Estado": uf,
+            "Municipio": city,
+            "Bairro": neighborhood,
+            "Data_Encerramento": event_date,
+            "Resultado": "Arrematado — valor informado na listagem Hasta",
+            "Valor_Arrematacao": money(card),
+            "Link_Anuncio": url,
+            "Link_Resultado": url,
+            "Fonte_Verificacao": "Hasta — catálogo público de imóveis vendidos",
+            "Data_Verificacao": today,
+            "Observacoes": "Valor de arrematação exibido explicitamente no cartão /vendidos. Conferir edital/fonte primária; data de praça extraída da ficha Hasta quando disponível. " + ("Fonte primária: " + official if official else "Link da fonte primária não identificado na ficha consultada.")
+        })
+        if event_date:
+            parsed = pd.to_datetime(event_date, dayfirst=True, errors="coerce")
+            if pd.notna(parsed) and parsed.year >= 2021 and parsed.year <= 2026:
+                rows.append(row)
+        if n % 100 == 0:
+            print(f"Fichas detalhadas: {n}/{len(cards)}; registros 2021–2026 válidos: {len(rows)}")
+        time.sleep(0.35)
+
+    new = pd.DataFrame(rows, columns=COLS)
+    if OUT.exists():
+        old = pd.read_csv(OUT, sep=None, engine="python", dtype=str, encoding="utf-8-sig").fillna("")
+        for col in COLS:
+            if col not in old:
+                old[col] = ""
+        new = pd.concat([old[COLS], new], ignore_index=True)
+    if not new.empty:
+        new = new.drop_duplicates(subset=["ID_Registro"], keep="last")
+    new.to_csv(OUT, index=False, sep=";", encoding="utf-8-sig")
+    print(f"Registros Hasta históricos individualizados gravados: {len(new)}")
+    print("Distribuição por ano:")
+    if not new.empty:
+        print(pd.to_datetime(new["Data_Encerramento"], dayfirst=True, errors="coerce").dt.year.value_counts().sort_index().to_string())
+
+if __name__ == "__main__":
+    main()
