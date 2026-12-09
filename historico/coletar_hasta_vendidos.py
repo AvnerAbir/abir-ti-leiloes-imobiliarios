@@ -8,6 +8,7 @@ arrematação quando aparece explicitamente no cartão de vendidos.
 from __future__ import annotations
 import re
 import time
+import random
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 import requests
@@ -30,22 +31,37 @@ SESSION = requests.Session()
 SESSION.headers.update(HEADERS)
 
 def get(url):
-    for attempt in range(4):
-        response = SESSION.get(url, timeout=35)
-        if response.status_code in (403, 429):
-            raise RuntimeError(f"Bloqueio HTTP {response.status_code}; coleta interrompida sem tentar contornar.")
-        if response.status_code >= 500:
-            time.sleep(2 ** attempt)
-            continue
-        response.raise_for_status()
-        return response.text
-    raise RuntimeError(f"Falha temporária ao acessar {url}")
+    """Acesso público com pausas variáveis e retentativas; nunca contorna bloqueios."""
+    last_error = None
+    for attempt in range(5):
+        try:
+            response = SESSION.get(url, timeout=(25, 65))
+            if response.status_code in (403, 429):
+                raise RuntimeError(
+                    f"Bloqueio HTTP {response.status_code}; coleta interrompida sem tentar contornar."
+                )
+            if response.status_code >= 500:
+                raise requests.exceptions.HTTPError(
+                    f"Erro HTTP {response.status_code}", response=response
+                )
+            response.raise_for_status()
+            return response.text
+        except RuntimeError:
+            raise
+        except requests.exceptions.RequestException as exc:
+            last_error = exc
+            if attempt == 4:
+                break
+            delay = random.uniform(8.0, 18.0) * (attempt + 1)
+            print(f"Falha temporária ({attempt + 1}/5) em {url}: {exc}. Nova tentativa em {delay:.1f}s.")
+            time.sleep(delay)
+    raise RuntimeError(f"Não foi possível acessar {url} após 5 tentativas: {last_error}")
 
 def clean(s):
-    return re.sub(r"\\s+", " ", s or "").strip()
+    return re.sub(r"\s+", " ", s or "").strip()
 
 def money(text):
-    m = re.search(r"R\\$\\s*[\\d.]+,\\d{2}", text or "")
+    m = re.search(r"R\$\s*[\d.]+,\d{2}", text or "")
     return m.group(0) if m else ""
 
 def find_card_text(anchor):
@@ -64,7 +80,7 @@ def main():
     first = get(BASE)
     soup = BeautifulSoup(first, "html.parser")
     body_text = clean(soup.get_text(" ", strip=True))
-    pages = re.search(r"Página\\s+1\\s+de\\s+(\\d+)", body_text, re.I)
+    pages = re.search(r"Página\s+1\s+de\s+(\d+)", body_text, re.I)
     total_pages = int(pages.group(1)) if pages else 1
     print(f"Catálogo Hasta: {total_pages} páginas")
     cards = {}
@@ -81,7 +97,7 @@ def main():
             cards[href] = card
         if page % 10 == 0:
             print(f"Páginas lidas: {page}/{total_pages}; fichas únicas: {len(cards)}")
-        time.sleep(0.8)
+        time.sleep(random.uniform(2.5, 6.5))
 
     rows = []
     for n, (url, card) in enumerate(cards.items(), 1):
@@ -89,21 +105,21 @@ def main():
         detail = BeautifulSoup(html, "html.parser")
         text = clean(detail.get_text(" ", strip=True))
         title = clean(detail.find("h1").get_text(" ", strip=True)) if detail.find("h1") else clean(detail.title.get_text(" ", strip=True) if detail.title else "")
-        code = re.search(r"/imovel/(\\d+)", url)
-        loc = re.search(r"([^,|]+),\\s*([A-Z]{2})\\b", text)
+        code = re.search(r"/imovel/(\d+)", url)
+        loc = re.search(r"([^,|]+),\s*([A-Z]{2})\b", text)
         city = loc.group(1).strip() if loc else ""
         uf = loc.group(2) if loc else ""
         neighborhood = ""
-        locline = re.search(r"📍\\s*([^,]+),\\s*([^,]+),\\s*([A-Z]{2})", text)
+        locline = re.search(r"📍\s*([^,]+),\s*([^,]+),\s*([A-Z]{2})", text)
         if locline:
             neighborhood = locline.group(1).strip()
             city = locline.group(2).strip()
             uf = locline.group(3)
-        dates = re.findall(r"(?:1º|1ª|1o|1a|2º|2ª|2o|2a)\\s*(?:leilão|praça)[^0-9]{0,35}(\\d{2}/\\d{2}/\\d{4})", text, re.I)
-        dates += re.findall(r"(?:leilão|praça)[^0-9]{0,35}(\\d{2}/\\d{2}/\\d{4})", text, re.I)
+        dates = re.findall(r"(?:1º|1ª|1o|1a|2º|2ª|2o|2a)\s*(?:leilão|praça)[^0-9]{0,35}(\d{2}/\d{2}/\d{4})", text, re.I)
+        dates += re.findall(r"(?:leilão|praça)[^0-9]{0,35}(\d{2}/\d{2}/\d{4})", text, re.I)
         event_date = dates[-1] if dates else ""
         auctioneer = ""
-        mm = re.search(r"Leiloeiro\\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][^|]{2,70}?)(?:\\s+(?:Visão geral|Custos|Localização|Documentos)|$)", text)
+        mm = re.search(r"Leiloeiro\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][^|]{2,70}?)(?:\s+(?:Visão geral|Custos|Localização|Documentos)|$)", text)
         if mm:
             auctioneer = clean(mm.group(1))
         official = ""
@@ -155,4 +171,8 @@ def main():
         print(pd.to_datetime(new["Data_Encerramento"], dayfirst=True, errors="coerce").dt.year.value_counts().sort_index().to_string())
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        print(f"COLETA HASTA NÃO CONCLUÍDA: {exc}")
+        print("A consolidação das demais fontes seguirá sem apagar a base histórica existente.")
