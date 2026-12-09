@@ -1,0 +1,98 @@
+# ABIR TI — Plano de execução da base histórica de leilões (2021–2026)
+
+**Status em 09/12/2026:** planejamento operacional registrado. A coleta histórica individualizada ainda NÃO foi concluída. A base atual de encerrados não deve ser apresentada como histórico nacional completo.
+
+## Objetivo desta fase
+
+Construir e integrar ao ABIR TI uma base nacional de imóveis de leilões encerrados entre **01/01/2021 e 09/12/2026**, cobrindo leilões judiciais e extrajudiciais, imóveis residenciais, comerciais, terrenos, rurais e demais tipos.
+
+A coleta deve abranger todos os anos do intervalo. Não considerar ausência de registros na base atual como prova de que não houve leilões.
+
+## Diagnóstico confirmado
+
+- A rotina atual `historico/consolidar_historico.py` deriva registros vencidos da base de anúncios atuais.
+- Essa rotina não constitui, por si só, coleta histórica de resultados de 2021–2025.
+- A base `historico/base_leiloes_encerrados.csv` precisa ser tratada como parcial até que haja coleta retrospectiva por fonte.
+- A interface `historico/consulta_leiloes_encerrados.py` já oferece a área de consulta, mas a prioridade agora é alimentar a base real, não apenas alterar a apresentação.
+- Registros derivados de datas vencidas devem continuar identificados como **“encerrado — resultado não verificado”**, nunca como arrematados.
+
+## Fontes a pesquisar e integrar
+
+Ordem inicial de execução (expandir a lista sem interromper a coleta):
+
+1. BuscAI Leilões — consulta de encerrados e links dos anúncios/resultados.
+2. Portais já usados pelo ABIR TI: Zuk Judicial e Extrajudicial, Lance no Leilão, Mega Leilões e Frazão.
+3. Portais bancários e institucionais: Caixa, Seu Imóvel BB, Santander, Itaú, Bradesco, Banco Inter, BRB e Safra.
+4. Outros portais já mapeados no projeto: Start Leilão, Hasta, LeilãoAqui, Pestana e demais fontes de leilões encerrados.
+5. Imóveis da União e bases estatísticas abertas, como fontes complementares de validação e contexto. Estatísticas agregadas não substituem registros individualizados.
+
+Para cada fonte, registrar: URL, método de acesso (API, CSV, página pública ou consulta manual), intervalo de datas disponível, data da coleta, paginação/limites, campos obtidos e limitações. Respeitar os termos e limites técnicos dos portais; não contornar bloqueios de acesso.
+
+## Classificação obrigatória
+
+Cada evento deve receber uma destas situações, com evidência:
+
+- **Arrematado** — há resultado ou confirmação de arrematação.
+- **Encerrado sem arrematação confirmada** — evento terminou, sem evidência de venda.
+- **Cancelado** — cancelamento documentado.
+- **Suspenso** — suspensão documentada.
+- **Resultado não verificado** — data passou, mas não há evidência suficiente para afirmar o resultado.
+
+Não inferir arrematação, cancelamento ou suspensão apenas porque a data do leilão passou.
+
+## Campos mínimos por registro
+
+Preservar o esquema existente e preencher, quando disponíveis:
+
+- identificador do imóvel/evento/lote;
+- portal, leiloeiro e modalidade (judicial/extrajudicial);
+- tipo de imóvel;
+- UF, município, bairro e endereço;
+- data do encerramento/evento e ano de referência;
+- avaliação, lance inicial/valores de praça e valor de arrematação;
+- resultado/classificação;
+- URL do anúncio e URL da página de resultado;
+- fonte de verificação, data da verificação e observações.
+
+Dados incompletos podem ser mantidos se houver ao menos identificação suficiente, município/UF ou localização equivalente e link de origem. Não descartar bons registros apenas por campos secundários ausentes.
+
+## Consolidação e qualidade
+
+1. Coletar por fonte e por ano, mantendo arquivos brutos/artefatos de origem quando possível.
+2. Normalizar datas, UF, município, modalidade, tipo e valores.
+3. Deduplicar por identificadores do portal; na ausência deles, usar combinação conservadora de URL, lote, endereço/localização e data. Não fundir imóveis apenas por endereço semelhante.
+4. Preservar URLs originais e registrar a fonte de cada dado.
+5. Separar registros individualizados de estatísticas agregadas.
+6. Gerar relatório de cobertura por fonte e ano: quantidade coletada, duplicidades, registros com link, registros com localização, resultados comprovados e falhas.
+7. Não preencher lacunas com números estimados nem inventar datas/resultados.
+
+## Entregáveis desta fase
+
+- Base consolidada histórica em `historico/base_leiloes_encerrados.csv`, com todos os anos de 2021 a 2026 representados quando houver dados-fonte.
+- Arquivos/artefatos por fonte para permitir auditoria e reprocessamento.
+- Resumo de cobertura por ano e portal, inclusive anos/fontes sem acesso ou sem dados localizados.
+- Consulta no Streamlit com agrupamento/filtro por ano, UF, município, portal, modalidade e resultado.
+- Separação visual explícita entre resultados comprovados e “resultado não verificado”.
+- Testes de datas, duplicidade, links, classificação e leitura da base pelo Streamlit.
+
+## Critérios para encerrar a fase e avançar
+
+A fase só será considerada concluída quando:
+
+- houver tentativa documentada de coleta em cada fonte prioritária;
+- os seis anos (2021, 2022, 2023, 2024, 2025 e 2026) tiverem cobertura apurada, sem tratar ano vazio como inexistência de leilões;
+- os registros importados tiverem origem e link rastreáveis sempre que a fonte disponibilizar;
+- duplicidades forem tratadas e resultados não comprovados permanecerem claramente identificados;
+- o CSV consolidado for lido corretamente pela aplicação e os filtros anuais funcionarem;
+- um resumo quantitativo real for apresentado, com limitações declaradas.
+
+## Próxima sequência de trabalho
+
+1. Auditar o CSV histórico atual e medir a cobertura real por ano e portal.
+2. Implementar/adaptar coletores retrospectivos começando pelas fontes com consulta de encerrados/API/exportação pública.
+3. Rodar coleta por ano e fonte; salvar resultados parciais a cada fonte para não perder progresso.
+4. Consolidar, deduplicar e validar.
+5. Integrar a base ao Streamlit e testar.
+6. Só então avançar para a próxima etapa do produto.
+
+**Regra de gestão:** priorizar volume útil e rastreabilidade, seguindo o princípio MVP do ABIR TI. Não bloquear a entrega por campos secundários ausentes; aperfeiçoar conforme retorno dos usuários. Nunca declarar coleta, teste, publicação ou cobertura concluídos sem evidência verificável.
