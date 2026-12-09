@@ -153,7 +153,7 @@ def main():
                 rows.append(row)
         if n % 100 == 0:
             print(f"Fichas detalhadas: {n}/{len(cards)}; registros 2021–2026 válidos: {len(rows)}")
-        time.sleep(0.8)
+        time.sleep(random.uniform(2.5, 6.5))
 
     new = pd.DataFrame(rows, columns=COLS)
     if OUT.exists():
