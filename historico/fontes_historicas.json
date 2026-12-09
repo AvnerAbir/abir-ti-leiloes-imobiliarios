@@ -1,0 +1,139 @@
+{
+  "versao": 1,
+  "atualizado_em": "2026-12-09",
+  "periodo_alvo": [
+    "2021",
+    "2022",
+    "2023",
+    "2024",
+    "2025",
+    "2026"
+  ],
+  "observacao": "Cadastro de fontes para coleta de registros individualizados. A presença nesta lista não significa que os dados já foram importados. Resultado só é considerado confirmado quando a fonte individual ou documento primário o comprova.",
+  "fontes": [
+    {
+      "id": "hasta_vendidos",
+      "nome": "Hasta — imóveis arrematados",
+      "url": "https://hasta.com.br/vendidos",
+      "tipo": "resultados_individualizados",
+      "situacao": "catalogo_publico_identificado_importacao_pendente",
+      "periodo": "Histórico disponível no catálogo; datas individuais devem ser extraídas e validadas",
+      "nota": "A Hasta informa 6.354 arremates com valor confirmado em 09/12/2026; listagem com 265 páginas. Necessário validar exportação/feed e termos antes da coleta automatizada."
+    },
+    {
+      "id": "leilao_aqui_resultados",
+      "nome": "Leilão Aqui — resultados",
+      "url": "https://leilaoaqui.com.br/resultados",
+      "tipo": "resultados_individualizados",
+      "situacao": "catalogo_publico_identificado_importacao_pendente",
+      "periodo": "Amostra recente exibida; histórico de 5 anos não confirmado",
+      "nota": "O portal apresenta resultados por imóvel e filtros de período; validar acesso ao histórico completo e termos."
+    },
+    {
+      "id": "eu_leilao",
+      "nome": "EU Leilão",
+      "url": "https://euleilao.com.br/leiloes/imoveis",
+      "tipo": "agregador",
+      "situacao": "fonte_cadastrada_validar_historico",
+      "periodo": "Histórico de 5 anos não confirmado",
+      "nota": "O portal informa estatísticas de leilões encerrados; verificar se há fichas individualizadas e datas."
+    },
+    {
+      "id": "martelo_batido",
+      "nome": "Martelo Batido — dados abertos",
+      "url": "https://martelobatido.com.br/dados",
+      "tipo": "dados_agregados",
+      "situacao": "dataset_agregado_identificado_nao_substitui_fichas",
+      "periodo": "Séries anuais 2014–2025",
+      "nota": "Dataset CSV agregado por local/banco/ano; útil para indicadores, não contém uma ficha individual por imóvel."
+    },
+    {
+      "id": "zuk",
+      "nome": "Portal Zuk",
+      "url": "https://www.portalzuk.com.br/",
+      "tipo": "leiloeiro_agregador",
+      "situacao": "integrada_base_ativa_validar_historico",
+      "periodo": "A confirmar por registro"
+    },
+    {
+      "id": "lance_no_leilao",
+      "nome": "Lance no Leilão",
+      "url": "https://www.lancenoleilao.com.br/",
+      "tipo": "leiloeiro_agregador",
+      "situacao": "integrada_base_ativa_validar_historico",
+      "periodo": "A confirmar por registro"
+    },
+    {
+      "id": "mega_leiloes",
+      "nome": "Mega Leilões",
+      "url": "https://www.megaleiloes.com.br/imoveis",
+      "tipo": "leiloeiro",
+      "situacao": "integrada_base_ativa_validar_historico",
+      "periodo": "A confirmar por registro"
+    },
+    {
+      "id": "frazao",
+      "nome": "Frazão Leilões",
+      "url": "https://www.frazaoleiloes.com.br/",
+      "tipo": "leiloeiro",
+      "situacao": "pausada_bloqueio",
+      "periodo": "Não coletar enquanto houver bloqueio"
+    },
+    {
+      "id": "start_leilao",
+      "nome": "Start Leilão",
+      "url": "https://startleilao.com/",
+      "tipo": "plataforma",
+      "situacao": "validar_termos_e_acesso_historico",
+      "periodo": "A confirmar por registro"
+    },
+    {
+      "id": "pestana",
+      "nome": "Pestana Leilões",
+      "url": "https://www.pestanaleiloes.com.br/",
+      "tipo": "leiloeiro",
+      "situacao": "validar_url_acesso_e_historico",
+      "periodo": "Histórico de 5 anos não confirmado"
+    },
+    {
+      "id": "banco_inter",
+      "nome": "Banco Inter — imóveis",
+      "url": "https://www.bancointer.com.br/",
+      "tipo": "banco",
+      "situacao": "mapear_canal_oficial_e_historico",
+      "periodo": "Histórico de 5 anos não confirmado"
+    },
+    {
+      "id": "brb",
+      "nome": "BRB — Feirão BRB",
+      "url": "https://feiraobrb.com.br/",
+      "tipo": "banco",
+      "situacao": "validar_acesso_e_historico",
+      "periodo": "Histórico de 5 anos não confirmado"
+    },
+    {
+      "id": "safra",
+      "nome": "Banco Safra",
+      "url": null,
+      "tipo": "banco",
+      "situacao": "mapear_canal_oficial",
+      "periodo": "Histórico de 5 anos não confirmado"
+    },
+    {
+      "id": "caixa",
+      "nome": "Caixa — Venda de Imóveis",
+      "url": "https://venda-imoveis.caixa.gov.br/",
+      "tipo": "banco",
+      "situacao": "pausada_captcha",
+      "periodo": "Validar arquivos oficiais históricos"
+    },
+    {
+      "id": "seu_imovel_bb",
+      "nome": "Seu Imóvel BB",
+      "url": "https://www.seuimovelbb.com.br/",
+      "tipo": "banco",
+      "situacao": "integrada_complementar_validar_historico",
+      "periodo": "A confirmar por registro"
+    }
+  ]
+}
