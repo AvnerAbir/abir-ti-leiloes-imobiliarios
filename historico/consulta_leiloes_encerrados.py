@@ -191,7 +191,7 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
         return
 
     hoje = pd.Timestamp.today().normalize()
-    inicio_periodo = hoje - pd.DateOffset(years=5)
+    inicio_periodo = pd.Timestamp(year=2021, month=1, day=1)
 
     # Complementa o histórico vazio com anúncios já vencidos na base atual.
     # São apresentados como encerrados com resultado NÃO VERIFICADO.
@@ -250,7 +250,9 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
         st.subheader("Filtros — histórico")
         uf = st.selectbox("Estado (UF)", _opcoes(df, "Estado"), key="hist_uf")
         base_mun = df if uf == "Todos" else df[df["Estado"] == uf]
-        anos_disponiveis = sorted({str(d.year) for d in pd.to_datetime(df["Data_Encerramento"], dayfirst=True, errors="coerce").dropna()}, reverse=True)
+        anos_com_dados = {str(d.year) for d in pd.to_datetime(df["Data_Encerramento"], dayfirst=True, errors="coerce").dropna()}
+        anos_disponiveis = [str(a) for a in range(2026, 2020, -1)]
+        anos_disponiveis += sorted(anos_com_dados - set(anos_disponiveis), reverse=True)
         ano = st.selectbox("Ano do encerramento", ["Todos"] + anos_disponiveis, key="hist_ano")
         municipio = st.selectbox("Município", _opcoes(base_mun, "Municipio"), key="hist_municipio")
         base_portal = df if uf == "Todos" else df[df["Estado"] == uf]
