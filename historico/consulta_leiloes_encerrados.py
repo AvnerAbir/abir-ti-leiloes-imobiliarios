@@ -1,5 +1,6 @@
 from pathlib import Path
 import math
+import json
 import pandas as pd
 import streamlit as st
 
@@ -145,6 +146,29 @@ def _historico_da_base_ativa(pasta_app, hoje):
     return saida.reset_index(drop=True)
 
 
+
+def _mostrar_fontes_historicas(pasta_app):
+    caminho = Path(pasta_app) / "historico" / "fontes_historicas.json"
+    if not caminho.exists():
+        return
+    try:
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+    except Exception:
+        return
+    with st.expander("Portais e fontes cadastradas para o histórico 2021–2026", expanded=False):
+        st.caption("O status informa se há dados importados ou se a fonte ainda precisa de validação. Não confundir cadastro do portal com integração concluída.")
+        for fonte in dados.get("fontes", []):
+            nome = fonte.get("nome", "Fonte")
+            url = fonte.get("url")
+            situacao = fonte.get("situacao", "não verificada").replace("_", " ")
+            periodo = fonte.get("periodo", "")
+            if url and str(url).startswith("https://"):
+                st.markdown(f"**[{nome}]({url})** — {situacao}")
+            else:
+                st.markdown(f"**{nome}** — {situacao}")
+            if periodo:
+                st.caption(periodo)
+
 def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
     st.markdown("""
     <div class="abir-header">
@@ -154,7 +178,8 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
     </div>
     """, unsafe_allow_html=True)
     st.markdown('<h3 class="section-title">Leilões encerrados — últimos 5 anos</h3>', unsafe_allow_html=True)
-    st.caption("Período móvel de cinco anos. A consulta combina registros históricos confirmados com anúncios da base ativa cuja última data de praça venceu. Esses últimos aparecem como resultado não verificado: data vencida não comprova arrematação, cancelamento ou retirada. A cobertura histórica não é um arquivo completo de todos os leilões realizados no Brasil.")
+    st.caption("Período móvel de cinco anos (2021–2026). Resultados confirmados são separados de praças vencidas sem comprovação. A lista de fontes abaixo mostra portais cadastrados e o estado real da integração; fonte cadastrada não significa dados já importados.")
+    _mostrar_fontes_historicas(pasta_app)
     caminho = Path(pasta_app) / "historico" / "base_leiloes_encerrados.csv"
     if not caminho.exists():
         st.error("A estrutura da base histórica não foi encontrada.")
@@ -173,6 +198,17 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
     derivados = _historico_da_base_ativa(pasta_app, hoje)
     if not derivados.empty:
         df = pd.concat([df, derivados], ignore_index=True)
+    complementar = Path(pasta_app) / "historico" / "base_leiloes_encerrados_complementar.csv"
+    if complementar.exists():
+        try:
+            extra = pd.read_csv(complementar, sep=None, engine="python", dtype=str, encoding="utf-8-sig").fillna("")
+            for coluna in COLUNAS:
+                if coluna not in extra.columns:
+                    extra[coluna] = ""
+            df = pd.concat([df, extra[COLUNAS]], ignore_index=True)
+        except Exception as exc:
+            st.warning(f"Base complementar de fontes não carregada: {exc}")
+
     if not df.empty:
         # Arquivos históricos antigos podem não ter ID_Registro preenchido.
         # Usa uma chave composta para não colapsar todos os registros vazios em um só.
@@ -214,6 +250,8 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
         st.subheader("Filtros — histórico")
         uf = st.selectbox("Estado (UF)", _opcoes(df, "Estado"), key="hist_uf")
         base_mun = df if uf == "Todos" else df[df["Estado"] == uf]
+        anos_disponiveis = sorted({str(d.year) for d in pd.to_datetime(df["Data_Encerramento"], dayfirst=True, errors="coerce").dropna()}, reverse=True)
+        ano = st.selectbox("Ano do encerramento", ["Todos"] + anos_disponiveis, key="hist_ano")
         municipio = st.selectbox("Município", _opcoes(base_mun, "Municipio"), key="hist_municipio")
         base_portal = df if uf == "Todos" else df[df["Estado"] == uf]
         portal = st.selectbox("Portal", _opcoes(base_portal, "Site_Origem"), key="hist_portal")
@@ -222,6 +260,8 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
         busca = st.text_input("Pesquisar no histórico", key="hist_busca", placeholder="Código, endereço, bairro ou processo")
 
     filtrado = df.copy()
+    if ano != "Todos":
+        filtrado = filtrado[pd.to_datetime(filtrado["Data_Encerramento"], dayfirst=True, errors="coerce").dt.year.astype("Int64").astype(str) == ano]
     for coluna, valor in [("Estado", uf), ("Municipio", municipio), ("Site_Origem", portal), ("Modalidade", modalidade), ("Resultado", resultado_filtro)]:
         if valor != "Todos":
             filtrado = filtrado[filtrado[coluna].astype(str) == valor]
