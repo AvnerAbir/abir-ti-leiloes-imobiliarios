@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Importa resultados individualizados publicados pela Hasta.
+"""Importa resultados individualizados publicados pela Hasta em modo incremental.
 
 A coleta é limitada ao catálogo público /vendidos. Cada registro mantém URL da
 ficha Hasta e URL do leiloeiro quando disponível. O valor só é tratado como
