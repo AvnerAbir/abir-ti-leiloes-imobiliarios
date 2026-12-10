@@ -9,15 +9,11 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: reverse-api-engineer-demais-fontes
-  cancel-in-progress: false
-
 jobs:
   discover:
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 3
       matrix:
         include:
           - { target: caixa, url: "https://www.caixa.gov.br/voce/habitacao/imoveis-venda/Paginas/default.aspx" }
@@ -49,6 +45,9 @@ jobs:
           - { target: terracap_df_2025, url: "https://www.sinj.df.gov.br/sinj/Diario/ef3ab8c8-5212-31fc-b743-b13f0c3b12e6/DODF%2520051%252017-03-2025%2520INTEGRA.pdf" }
           - { target: terracap_df_2025_edital_05, url: "https://www.sinj.df.gov.br/sinj/Diario/f592dcfe-5a23-329a-aee3-d3ba3bf54171/DODF%20153%2015-08-2025%20INTEGRA.pdf" }
     runs-on: ubuntu-latest
+    concurrency:
+      group: reverse-api-engineer-${{ matrix.target }}
+      cancel-in-progress: false
     timeout-minutes: 50
     steps:
       - name: Baixar repositório
