@@ -28,7 +28,7 @@ COLS = [
 ]
 
 def clean(value):
-    return re.sub(r"\\s+", " ", str(value or "")).strip()
+    return re.sub(r"\s+", " ", str(value or "")).strip()
 
 def money(value):
     value = clean(value)
@@ -53,7 +53,7 @@ def extract_rows(pdf_path):
                     if not raw or len(raw) < 13:
                         continue
                     row = [clean(v) for v in raw[:13]]
-                    if not re.fullmatch(r"\\d{5,}", row[0]):
+                    if not re.fullmatch(r"\d{5,}", row[0]):
                         continue
                     if row[2].upper() not in {
                         "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT",
