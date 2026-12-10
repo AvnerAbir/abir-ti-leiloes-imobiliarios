@@ -5,24 +5,24 @@
 ## Auditoria objetiva — 10/12/2026 (ampliação e correção de integração)
 
 - `coleta/base_consolidada_leiloes.csv`: **1.158 imóveis** na base ativa; 14 registros do Eu Leilão foram integrados nesta fase, com cidade, UF e URL.
-- `historico/base_leiloes_encerrados.csv`: **817 registros**, após correção da deduplicação dos IDs do BuscAI e integração automática do workflow. Distribuição por data de encerramento: 2021 = 40; 2022 = 37; 2023 = 5; 2024 = 2; 2025 = 8; 2026 = 725.
-- `historico/base_leiloes_encerrados_complementar.csv`: **94 registros**. Distribuição por data efetiva conhecida: 2021 = 40; 2022 = 37; 2023 = 5; 2024 = 2; 2025 = 8; mais 2 registros sem data da sessão localizada.
-- Origens do complementar: Banco do Brasil (75), SPU/VendasGov (5), BuscAI Leilões (10) e Governo do Estado de São Paulo/SGGD (4).
-- **Correção técnica importante:** a rotina de consolidação usava a mesma URL geral do catálogo BuscAI como chave para todos os registros e acabava fundindo 9 dos 10 imóveis. A função `key_for` foi corrigida para preservar os IDs de origem BuscAI; os 9 registros faltantes foram incorporados à base histórica principal. O complementar mantém os 10 registros.
-- A integração SGGD/SP acrescentou 4 imóveis identificados em atos oficiais: 1 arrematado por R$ 4.115.000,00 (lote 04, SGI 43.361, sessão em 07/03/2025); 1 declarado deserto em 30/04/2025 (SGI 24.183); e 2 declarados desertos em atos de homologação, mas sem data da sessão pública localizada (SGI 17.098, Campinas; SGI 22.130, São Paulo). As datas de homologação não foram usadas como datas de encerramento.
+- `historico/base_leiloes_encerrados.csv`: **825 registros**. Distribuição por ano do certame/data de encerramento: 2021 = 40; 2022 = 37; 2023 = 5; 2024 = 10; 2025 = 8; 2026 = 725. Para 2024, 8 registros oficiais têm o ano identificado pelo código do leilão, mas a data exata da sessão não foi localizada; `Data_Encerramento` permanece vazia nesses casos.
+- `historico/base_leiloes_encerrados_complementar.csv`: **100 registros**, todos os 100 também presentes na base histórica principal. Distribuição por ano do certame/data conhecida: 2021 = 40; 2022 = 37; 2023 = 5; 2024 = 10; 2025 = 8.
+- Origens do complementar: Banco do Brasil (75), SPU/VendasGov (5), BuscAI Leilões (10) e Governo do Estado de São Paulo/SGGD (10).
+- **Correção técnica importante:** a rotina de consolidação usava a mesma URL geral do catálogo BuscAI como chave para todos os registros e acabava fundindo 9 dos 10 imóveis. A função `key_for` foi corrigida para preservar os IDs de origem BuscAI; os 9 registros faltantes foram incorporados à base histórica principal.
+- A integração SGGD/SP acrescentou 10 imóveis identificados em atos oficiais e planilha pública: **1 arrematado por R$ 4.115.000,00 e 9 declarados desertos**. Dois registros têm data da sessão confirmada em 2025; oito imóveis são de certames 2024, mas o extrato não informa a data exata da sessão, portanto a data ficou vazia e o ano foi preservado pelo código do leilão.
+- Três imóveis retirados por liminar foram excluídos, pois não são leilões concluídos. Um SGI 43.361 com status conflitante em dois processos diferentes também foi excluído até resolver a divergência.
 - A amostra BuscAI contém 10 imóveis com praças entre 2021 e 2025, todos classificados como **“Praças encerradas — resultado não confirmado”**; nenhum foi declarado vendido.
 - A amostra Eu Leilão na base ativa acrescentou 14 registros históricos qualificados: 2022 = 4; 2023 = 1; 2024 = 7; 2025 = 2.
-- Auditoria estrutural após a consolidação: **817 registros, 24 colunas, zero linhas com quantidade de campos incorreta e zero IDs duplicados** na base histórica principal. No complementar: 94 registros, 24 colunas, zero linhas malformadas e zero IDs duplicados.
-- As duas bases históricas somam **911 linhas brutas** (817 + 94). Esse número não é o total de imóveis únicos: a deduplicação cruzada entre os arquivos ainda precisa ser executada.
-- Cobertura insuficiente: 2024 tem apenas 2 registros com data no complementar e 2 na base principal; 2023 também permanece baixo. Dois registros SGGD sem data da sessão não entram na distribuição anual.
+- Auditoria estrutural: base histórica principal com **825 registros, 24 colunas, zero linhas malformadas e zero IDs duplicados**; complementar com **100 registros, 24 colunas, zero linhas malformadas e zero IDs duplicados**. Os 100 IDs complementares estão presentes na base histórica principal.
 - CAIXA: documentação oficial confirma consulta de resultados homologados por UF, modalidade e ano desde maio de 2019; o portal oficial está identificado, mas o acesso automatizado apresentou bloqueio/desafio neste ambiente. Não contornar a proteção; obter arquivos oficiais acessíveis ou atas dos leiloeiros parceiros.
 - Banco do Brasil: resposta oficial ao RIC 624/2023 informa 82 leilões, 200 imóveis ofertados e 185 vendas, com relação individualizada no anexo; o importador atual cobre parcialmente 2021–2023. A fonte não fornece cobertura 2024–2025.
-- SGGD/SP: foram identificados documentos oficiais de homologação e adjudicação para leilões de 2024 e 2025. A fonte está cadastrada em `fontes_historicas.json`.
+- SGGD/SP: planilha oficial de imóveis desertos/fracassados e atos de homologação/adjudicação foram integrados. A fonte está cadastrada em `fontes_historicas.json`.
 - Leilão Aqui: resultados individualizados visíveis em amostra recente, mas o filtro histórico exige cadastro; não importado.
 - Hasta: coleta permanece pausada conforme solicitação anterior; não foi retomada nesta ampliação.
 - Martelo Batido: dados abertos agregados (por estado/cidade/banco/ano), não individualizam imóveis; usar para estatística de cobertura, não para inserir imóveis individuais.
+- Workflow de consolidação: a coleta BB foi tornada não bloqueante; se a Câmara estiver indisponível, mantém os 75 registros BB existentes e continua consolidando as outras fontes. A última execução consolidou 8 registros oficiais SGGD com ano de certame sem data de sessão.
 
-**Conclusão da auditoria:** a base histórica foi ampliada para 817 registros e corrigimos a perda de nove registros BuscAI na consolidação. A fase histórica permanece aberta; não afirmar que todos os anos de 2021–2025 estão cobertos, não classificar praças vencidas como arrematações e não usar datas de homologação como datas de sessão.
+**Conclusão da auditoria:** a base histórica principal chegou a 825 registros e inclui os 100 registros da base complementar. A fase histórica permanece aberta; não afirmar que todos os anos de 2021–2025 estão cobertos, não classificar praças vencidas como arrematações e não usar datas de homologação como datas de sessão.
 
 ## Objetivo desta fase
 
