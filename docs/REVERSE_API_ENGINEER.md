@@ -4,16 +4,16 @@ Integração experimental do [Reverse API Engineer](https://github.com/kalil0321
 
 ## Como executar
 
-1. No GitHub, abra **Settings → Secrets and variables → Actions → New repository secret**.
-2. Crie o secret `ANTHROPIC_API_KEY` com uma chave válida da Anthropic. Não coloque o valor no código, nos arquivos do repositório ou em logs.
-3. Abra **Actions → Reverse API Engineer - descobrir APIs públicas → Run workflow**.
-4. Escolha Hasta, Leilão Aqui ou Busca Leilões e execute.
-5. Baixe o artefato gerado. Revise o cliente e o exemplo antes de integrar qualquer endpoint ao coletor.
+1. No GitHub, abra **Actions → Reverse API Engineer - descobrir APIs públicas → Run workflow**.
+2. Escolha Hasta, Leilão Aqui ou Busca Leilões e execute.
+3. Baixe o artefato gerado. Revise o cliente e o exemplo antes de integrar qualquer endpoint ao coletor.
+
+O workflow está configurado para usar o SDK OpenCode e o modelo gratuito padrão `opencode/big-pickle`. Assim, não exige `ANTHROPIC_API_KEY` nem outra chave de API paga. A disponibilidade do modelo gratuito, limites do serviço e eventuais alterações do provedor podem afetar a execução.
 
 ## O que a automação faz
 
-- Instala Reverse API Engineer, Playwright e Chromium em runner isolado do GitHub Actions.
-- Usa o modo agent com navegador Playwright headless e gera código Python.
+- Instala Reverse API Engineer no runner isolado do GitHub Actions.
+- Usa o modo agent com navegador headless e gera código Python.
 - Investiga somente a página pública escolhida no formulário.
 - Guarda os arquivos como artefato por 14 dias.
 - Não grava automaticamente código gerado na branch principal nem altera CSVs.
@@ -29,4 +29,4 @@ Integração experimental do [Reverse API Engineer](https://github.com/kalil0321
 
 ## Estado desta integração
 
-O workflow foi preparado em branch separada para não interromper a coleta histórica já em andamento. A execução depende do secret `ANTHROPIC_API_KEY`. A existência do workflow não significa que a descoberta já foi executada ou que novos imóveis foram incorporados à base.
+O workflow foi atualizado para OpenCode gratuito. A integração ainda precisa de uma execução bem-sucedida no GitHub Actions; a existência do workflow não significa que a descoberta já foi executada ou que novos imóveis foram incorporados à base.
