@@ -2,20 +2,26 @@
 
 **Status em 09/12/2026:** planejamento operacional registrado. A coleta histórica individualizada ainda NÃO foi concluída. A base atual de encerrados não deve ser apresentada como histórico nacional completo.
 
-## Auditoria objetiva — 10/12/2026 (atualizada)
+## Auditoria objetiva — 10/12/2026 (ampliação mais recente)
 
 - `coleta/base_consolidada_leiloes.csv`: **1.158 imóveis** na base ativa; 14 registros do Eu Leilão foram integrados nesta fase, com cidade, UF e URL.
-- `historico/base_leiloes_encerrados.csv`: **805 registros**. Distribuição por data de encerramento: 2021 = 38; 2022 = 35; 2023 = 2; 2024 = 0; 2025 = 5; 2026 = 725.
-- `historico/base_leiloes_encerrados_complementar.csv`: **90 registros**. Distribuição: 2021 = 40; 2022 = 37; 2023 = 5; 2024 = 2; 2025 = 6. Origens: Banco do Brasil (75), SPU/VendasGov (5) e BuscAI Leilões (10).
-- A amostra BuscAI foi integrada com 10 imóveis de SP e datas de praça entre 2021 e 2025. A fonte declara que as praças passaram, mas não confirma o resultado; todos foram classificados como **“Praças encerradas — resultado não confirmado”**, nunca como vendidos.
+- `historico/base_leiloes_encerrados.csv`: **805 registros**. Distribuição por data de encerramento na última auditoria: 2021 = 38; 2022 = 35; 2023 = 2; 2024 = 0; 2025 = 5; 2026 = 725.
+- `historico/base_leiloes_encerrados_complementar.csv`: **94 registros** após a nova integração. Distribuição por data efetiva conhecida: 2021 = 40; 2022 = 37; 2023 = 5; 2024 = 2; 2025 = 8; mais 2 registros sem data da sessão localizada.
+- Origens do complementar: Banco do Brasil (75), SPU/VendasGov (5), BuscAI Leilões (10) e Governo do Estado de São Paulo/SGGD (4).
+- A nova integração SGGD/SP acrescentou 4 imóveis identificados em atos oficiais: 1 arrematado por R$ 4.115.000,00 (lote 04, SGI 43.361, sessão em 07/03/2025); 1 declarado deserto em 30/04/2025 (SGI 24.183); e 2 declarados desertos em atos de homologação, mas sem data da sessão pública localizada (SGI 17.098, Campinas; SGI 22.130, São Paulo). As datas de homologação não foram usadas como datas de encerramento.
+- A amostra BuscAI contém 10 imóveis com praças entre 2021 e 2025, todos classificados como **“Praças encerradas — resultado não confirmado”**; nenhum foi declarado vendido.
 - A amostra Eu Leilão na base ativa acrescentou 14 registros históricos qualificados: 2022 = 4; 2023 = 1; 2024 = 7; 2025 = 2.
-- Auditoria estrutural do complementar após a inclusão: 24 colunas em todas as 90 linhas; **zero linhas com quantidade de campos incorreta**.
-- As duas bases históricas somam 895 linhas brutas (805 + 90). A deduplicação cruzada entre elas ainda precisa ser concluída antes de divulgar um total único de imóveis históricos.
-- Cobertura ainda insuficiente: 2024 tem apenas 2 registros no complementar e nenhum na base histórica principal; 2023 também permanece baixo. A janela 2021–2025 não está completa.
-- CAIXA: documentação oficial indica consulta de resultados homologados por UF, modalidade e ano desde maio de 2019, mas o portal respondeu com bloqueio/desafio neste ambiente. Não contornar a proteção; retomar por arquivos oficiais acessíveis ou atas de leiloeiros parceiros.
-- Hasta: coleta pausada por solicitação do usuário; não executar nesta etapa.
+- Auditoria estrutural anterior do complementar: 24 colunas; após a inclusão, o arquivo contém 94 registros e mantém o mesmo cabeçalho. A revalidação de todos os valores/links e a deduplicação cruzada entre as duas bases históricas ainda precisam ser executadas.
+- As duas bases históricas somam **899 linhas brutas** (805 + 94). Esse número não é o total de imóveis únicos: há deduplicação cruzada pendente.
+- Cobertura insuficiente: 2024 tem apenas 2 registros com data no complementar e nenhum na base principal; 2023 também permanece baixo. Dois registros SGGD sem data da sessão não entram na distribuição anual.
+- CAIXA: documentação oficial confirma consulta de resultados homologados por UF, modalidade e ano desde maio de 2019; o portal oficial está identificado, mas o acesso automatizado apresentou bloqueio/desafio neste ambiente. Não contornar a proteção; obter arquivos oficiais acessíveis ou atas dos leiloeiros parceiros.
+- Banco do Brasil: resposta oficial ao RIC 624/2023 informa 82 leilões, 200 imóveis ofertados e 185 vendas, com relação individualizada no anexo; o importador atual cobre parcialmente 2021–2023. A fonte não fornece a cobertura 2024–2025.
+- SGGD/SP: foram identificados documentos oficiais de homologação e adjudicação para leilões de 2024 e 2025. A fonte está cadastrada em `fontes_historicas.json`.
+- Leilão Aqui: resultados individualizados visíveis em amostra recente, mas o filtro histórico exige cadastro; não importado.
+- Hasta: coleta permanece pausada conforme solicitação anterior; não foi retomada nesta ampliação.
+- Martelo Batido: dados abertos agregados (por estado/cidade/banco/ano), não individualizam imóveis; usar para estatística de cobertura, não para inserir imóveis individuais.
 
-**Conclusão da auditoria:** a base foi ampliada e os novos dados foram gravados no GitHub, mas a fase histórica permanece aberta. Não apresentar os registros de praça vencida como arrematações confirmadas nem afirmar que todos os anos de 2021–2025 estão cobertos.
+**Conclusão da auditoria:** quatro novos imóveis oficiais SGGD/SP foram gravados no complementar. A fase histórica permanece aberta; não afirmar que todos os anos de 2021–2025 estão cobertos, não classificar praças vencidas como arrematações e não usar datas de homologação como datas de sessão.
 
 ## Objetivo desta fase
 
