@@ -120,14 +120,19 @@ def main():
             cards[href] = card
         if page % 10 == 0:
             print(f"Páginas lidas: {page}/{total_pages}; fichas únicas: {len(cards)}")
-        time.sleep(random.uniform(2.5, 6.5))
+        time.sleep(random.uniform(0.8, 1.8))
 
     rows = []
     consecutive_errors = 0
+    not_found = 0
+    missing_date = 0
+    outside_period = 0
+    included_by_year = {}
     for n, (url, card) in enumerate(cards.items(), 1):
         try:
             html = get(url)
         except PageNotFoundError:
+            not_found += 1
             print(f"Ficha indisponível (404), ignorada: {url}")
             continue
         except AccessBlockedError:
@@ -169,7 +174,7 @@ def main():
                 break
         row = {c:"" for c in COLS}
         row.update({
-            "ID_Registro": "HASTA|" + (code.group(1) if code else url),
+            "ID_Registro": "HASTA|" + (code.group(1) if code else url) + "|" + event_date + "|" + money(card).replace(" ", ""),
             "Codigo_Imovel": code.group(1) if code else "",
             "Site_Origem": "Hasta",
             "Leiloeiro": auctioneer,
@@ -190,12 +195,22 @@ def main():
             parsed = pd.to_datetime(event_date, dayfirst=True, errors="coerce")
             if pd.notna(parsed) and parsed.year >= 2021 and parsed.year <= 2026:
                 rows.append(row)
+                included_by_year[parsed.year] = included_by_year.get(parsed.year, 0) + 1
+            else:
+                outside_period += 1
+        else:
+            missing_date += 1
         if n % 100 == 0:
             total = persist(rows)
             print(f"Fichas detalhadas: {n}/{len(cards)}; registros válidos nesta coleta: {len(rows)}; total preservado: {total}")
-        time.sleep(random.uniform(2.5, 6.5))
+        time.sleep(random.uniform(1.0, 2.0))
 
     total = persist(rows)
+    print(f"Fichas no catálogo: {len(cards)}")
+    print(f"Fichas indisponíveis (404): {not_found}")
+    print(f"Fichas sem data de praça identificável: {missing_date}")
+    print(f"Fichas fora do período 2021–2026: {outside_period}")
+    print(f"Novos registros incluídos por ano: {dict(sorted(included_by_year.items()))}")
     print(f"Registros Hasta históricos individualizados gravados/preservados: {total}")
     print("Distribuição por ano:")
     final = pd.read_csv(OUT, sep=";", dtype=str, encoding="utf-8-sig").fillna("") if OUT.exists() else pd.DataFrame()
@@ -208,3 +223,4 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"COLETA HASTA NÃO CONCLUÍDA: {exc}")
         print("A consolidação das demais fontes seguirá sem apagar a base histórica existente.")
+        raise
