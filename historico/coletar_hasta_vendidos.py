@@ -30,8 +30,9 @@ SESSION = requests.Session()
 SESSION.headers.update(HEADERS)
 
 # Dez intervalos cíclicos, alternados a cada requisição HTTP.
-# Mantém o mínimo histórico de 20 segundos entre consultas.
-INTERVALOS_CONSULTA = (20, 22, 24, 26, 28, 30, 32, 34, 36, 38)
+# Dez intervalos diferentes, todos abaixo de 10 segundos.
+# Alternância cíclica: média de 7,25 segundos entre consultas.
+INTERVALOS_CONSULTA = (5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5)
 PAUSAS_POR_LOTE = (30, 45, 60, 90)
 CONTADOR_CONSULTAS = 0
 
