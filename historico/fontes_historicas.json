@@ -143,9 +143,9 @@
       "nome": "Busca Leilões — encerrados",
       "url": "https://buscaileiloes.com.br/encerrados?ver=todos",
       "tipo": "agregador",
-      "situacao": "catalogo_encerrados_publico_identificado_historico_a_validar",
-      "periodo": "Histórico 2021–2026 não confirmado",
-      "nota": "Página pública Encerrados. A listagem declara que o encerramento das praças não confirma o resultado; não classificar como arrematado sem evidência. Cobertura histórica 2021–2025 ainda não confirmada."
+      "situacao": "integrado_parcial_amostra_2021_2025_sem_resultado_confirmado",
+      "periodo": "Amostra pública de 10 registros com praças em 2021–2025, integrada em 10/12/2026; catálogo completo declara 40 mil+ imóveis encerrados, mas cobertura por ano ainda não auditada.",
+      "nota": "O catálogo informa que todas as praças passaram, mas que o resultado final não foi confirmado; os 10 registros amostrais foram incluídos em historico/base_leiloes_encerrados_complementar.csv com Resultado='Praças encerradas — resultado não confirmado'. A página pública de índice foi preservada como Link_Resultado; o link individual de cada ficha não foi exposto na amostra consultada. Não classificar como arrematado ou sem arrematação."
     },
     {
       "id": "capta",
