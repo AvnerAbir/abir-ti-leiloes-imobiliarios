@@ -244,6 +244,15 @@
       "situacao": "fonte_oficial_a_validar_historico_2021_2025",
       "periodo": "Histórico individual ainda não confirmado",
       "nota": "Mapear portal de venda e parceiros, buscando resultados e atas de leilões entre 2021 e 2025."
+    },
+    {
+      "id": "bb_ric624_2023",
+      "nome": "Banco do Brasil — RIC 624/2023 (relação individualizada de imóveis e leilões)",
+      "url": "https://www.camara.leg.br/proposicoesWeb/prop_mostrarintegra?codteor=2283443",
+      "tipo": "documento_oficial_resultados_individualizados",
+      "situacao": "integrado_parcial_2021_2023",
+      "periodo": "Documento público do BB encaminhado à Câmara em 2023; relação 2019–2023. Coletor integrado para eventos de 2021–2023; não cobre 2024–2025.",
+      "nota": "Registra código bancário, cidade/UF, endereço, matrícula, vendido (S/N), número/data do leilão, lance mínimo, valor de venda/arremate, leiloeiro e tentativas fracassadas. Documento informa 200 imóveis ofertados em 82 leilões e 185 vendas até 29/03/2023. Não inferir URL individual de anúncio; usar o documento como evidência. Fonte oficial pública."
     }
   ]
 }
