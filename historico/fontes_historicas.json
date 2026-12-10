@@ -9,23 +9,23 @@
     "2025",
     "2026"
   ],
-  "observacao": "Cadastro de fontes para coleta de registros individualizados. A presença nesta lista não significa que os dados já foram importados. Resultado só é considerado confirmado quando a fonte individual ou documento primário o comprova. Fontes bancárias oficiais Caixa e BB foram priorizadas em 10/12/2026; presença e cobertura individualizada ainda dependem de coleta.",
+  "observacao": "Cadastro de fontes para coleta de registros individualizados. A presença nesta lista não significa que os dados já foram importados. Resultado só é considerado confirmado quando a fonte individual ou documento primário o comprova. Fontes bancárias oficiais Caixa e BB foram priorizadas em 10/12/2026; presença e cobertura individualizada ainda dependem de coleta. A coleta da Hasta foi pausada por solicitação em 10/12/2026; a investigação das demais fontes foi configurada separadamente.",
   "fontes": [
     {
       "id": "hasta_vendidos",
       "nome": "Hasta — imóveis arrematados",
       "url": "https://hasta.com.br/vendidos",
       "tipo": "fichas_individualizadas",
-      "situacao": "catalogo_publico_identificado_importacao_pendente",
+      "situacao": "pausada_por_solicitacao",
       "periodo": "Catálogo público paginado; em 09/12/2026 informa 6.354 arremates com valor confirmado.",
-      "nota": "Cada ficha aponta para a fonte primária. A Hasta informa histórico persistente e atualizações diárias. A listagem pública tem 265 páginas. Ainda não foi obtido feed/CSV individual em lote; solicitar/exportar dataset histórico antes de importar em massa."
+      "nota": "Cada ficha aponta para a fonte primária. A Hasta informa histórico persistente e atualizações diárias. A listagem pública tem 265 páginas. Ainda não foi obtido feed/CSV individual em lote; solicitar/exportar dataset histórico antes de importar em massa. Coleta pausada por solicitação do usuário em 10/12/2026; não executar nesta fase."
     },
     {
       "id": "hasta_metodologia",
       "nome": "Hasta — metodologia e fontes primárias",
       "url": "https://hasta.com.br/metodologia",
       "tipo": "documentacao_de_dados",
-      "situacao": "documentacao_verificada",
+      "situacao": "referencia_pausada_por_solicitacao",
       "periodo": "Atualização diária declarada",
       "nota": "Registros devem preservar o link original do leiloeiro e não substituir a fonte primária."
     },
@@ -34,7 +34,7 @@
       "nome": "Hasta — relatórios e dados abertos",
       "url": "https://hasta.com.br/imprensa",
       "tipo": "datasets_agregados_e_historico",
-      "situacao": "licenca_cc_by_4_0_declarada_importacao_pendente",
+      "situacao": "referencia_pausada_por_solicitacao",
       "periodo": "Séries e relatório histórico; confirmar formato e granularidade do arquivo 'Imóveis arrematados e por quanto histórico'.",
       "nota": "A página declara licença CC BY 4.0 para relatórios abertos, com crédito e link; não presumir que o arquivo agregado seja uma ficha por imóvel."
     },
