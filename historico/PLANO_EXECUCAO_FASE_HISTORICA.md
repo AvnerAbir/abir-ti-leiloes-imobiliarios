@@ -24,6 +24,28 @@
 
 **Conclusão da auditoria:** a base histórica principal chegou a 825 registros e inclui os 100 registros da base complementar. A fase histórica permanece aberta; não afirmar que todos os anos de 2021–2025 estão cobertos, não classificar praças vencidas como arrematações e não usar datas de homologação como datas de sessão.
 
+## Diretriz operacional revisada — prioridade a bancos e instituições financeiras
+
+A partir de 10/12/2026, a expansão deve priorizar **fontes oficiais de bancos, financeiras e cooperativas que financiam imóveis ou comercializam ativos retomados/BNDU**, antes de ampliar agregadores genéricos.
+
+Ordem de execução:
+1. **CAIXA e Banco do Brasil** — obter resultados homologados, atas e editais 2021–2025 por UF/ano/modalidade. Não inferir venda por anúncio retirado.
+2. **Santander e Itaú** — catálogos oficiais com fichas individualizadas e códigos de imóvel; mapear paginação/IDs e recuperar atas dos leiloeiros parceiros para resultados históricos.
+3. **Bradesco** — vitrine oficial que encaminha às plataformas dos leiloeiros; reconstruir histórico a partir de editais, atas e resultados por parceiro.
+4. **Banrisul** — página oficial de bens à venda e andamento de licitações com editais; incluir condições de venda direta e financiamento apenas como metadados, não como resultado de leilão.
+5. **Sicoob e Sicredi** — investigar editais de cooperativas singulares e bens não de uso (BNDU); mapear por cooperativa/UF porque não há garantia de catálogo nacional único.
+6. **BRB, Inter e Safra** — mapear canais oficiais, parceiros e arquivos públicos depois das fontes acima.
+
+Critérios de inclusão:
+- Preferir domínio oficial da instituição ou documento oficial (edital, ata, homologação, resultado).
+- Cada imóvel deve ter ID/código ou referência documental, descrição, município/UF e link de evidência; se a data exata da sessão não estiver disponível, manter data vazia e registrar o ano do certame separadamente.
+- Separar status: anunciado, praça encerrada sem resultado, deserto, arrematado/homologado, venda direta e cancelado/retirado.
+- Não confundir imóvel financiável com imóvel vendido; registrar condições de financiamento em campos próprios quando disponíveis.
+- Usar leiloeiros parceiros como fonte de prova do resultado, mantendo banco proprietário como origem institucional.
+- Não contornar CAPTCHA, login, bloqueios ou controles de acesso. Procurar arquivos públicos, APIs documentadas e páginas oficiais alternativas.
+
+Fontes bancárias e financeiras adicionadas/atualizadas em `historico/fontes_historicas.json`: Santander Imóveis, Itaú Imóveis, Bradesco Leilões, Banrisul Bens à Venda, Sicoob e Sicredi. Os catálogos atuais estão confirmados em fontes oficiais; a cobertura histórica de 2021–2025 ainda precisa ser medida e não deve ser presumida.
+
 ## Objetivo desta fase
 
 Construir e integrar ao ABIR TI uma base nacional de imóveis de leilões encerrados entre **01/01/2021 e 09/12/2026**, cobrindo leilões judiciais e extrajudiciais, imóveis residenciais, comerciais, terrenos, rurais e demais tipos.
