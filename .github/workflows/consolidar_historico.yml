@@ -44,6 +44,8 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add historico/base_leiloes_encerrados.csv historico/base_leiloes_encerrados_complementar.csv
             git commit -m "Atualiza base de leilões encerrados"
+            # Integra commits que chegaram ao main durante a coleta longa.
+            git pull --rebase origin main
             git push
           else
             echo "Nenhuma alteração na base histórica."
