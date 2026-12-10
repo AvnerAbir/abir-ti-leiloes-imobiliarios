@@ -165,3 +165,12 @@ A fase só será considerada concluída quando:
 - As investigações Reverse API Engineer da CAIXA e BB terminaram com falha de execução do agente, não com prova de inexistência dos dados. Os artefatos registram bloqueios de acesso e pesquisa parcial; não devem ser tratados como coletores prontos.
 
 **Decisão operacional:** não gastar novas execuções repetindo tentativas contra os mesmos bloqueios. Priorizar fontes públicas acessíveis, PDFs/atas de leiloeiros e documentos oficiais já indexados; registrar as lacunas quando não houver fonte individualizada disponível.
+
+## Atualização de execução — Banrisul, extração ampliada, 10/12/2026
+
+- Foram extraídos mais dois editais oficiais em PDF: 0013022/2021 e 0013023/2022.
+- O edital 0013022/2021 acrescentou 1 casa em Passo Fundo/RS, matrícula 14.561, com primeira praça em 20/12/2021 e segunda em 04/01/2022.
+- O edital 0013023/2022 acrescentou 9 imóveis em Porto Alegre/RS (apartamentos, casa e unidades com boxes), com matrículas, endereços, datas e valores das duas praças individualizados.
+- Somados ao registro anterior do edital 0013028/2022, o Banrisul agora contribui com **11 imóveis individualizados** na base histórica. Todos permanecem como **Resultado não verificado**, pois os editais não são atas de resultado.
+- Base histórica publicada: **836 registros**; referência anual atualizada: 2021 = 41; 2022 = 47; 2023 = 5; 2024 = 10; 2025 = 8; 2026 = 725. As datas e os anos foram preservados conforme o certame; a casa do edital 2021 mantém 20/12/2021 como primeira sessão, registrando a segunda em 04/01/2022 nas observações.
+- Próximo passo: recuperar atas/resultados dos leiloeiros dos editais Banrisul e extrair os demais PDFs do arquivo de 126 documentos, priorizando 2021–2025.
