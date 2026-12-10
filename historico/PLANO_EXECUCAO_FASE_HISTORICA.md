@@ -2,6 +2,18 @@
 
 **Status em 09/12/2026:** planejamento operacional registrado. A coleta histórica individualizada ainda NÃO foi concluída. A base atual de encerrados não deve ser apresentada como histórico nacional completo.
 
+## Auditoria objetiva — 10/12/2026
+
+- `historico/base_leiloes_encerrados.csv`: 701 registros publicados.
+- Distribuição: 2026 = 701; 2021–2025 = zero registros.
+- Origens: Portal Zuk 443; Lance no Leilão 246; Mega Leilões 10; Portal Seu Imóvel BB 2.
+- Resultado: os 701 registros estão classificados como **“Encerrado — resultado não verificado”**. Portanto, nenhum deles comprova arrematação.
+- `coleta/base_consolidada_com_caixa.csv`: 27.171 registros ativos; a base ativa não substitui o histórico individualizado de resultados.
+- A coleta Hasta está em execução no GitHub Actions (run `48538861383`); na última conferência, o CSV complementar ainda não havia sido publicado. Não contabilizar dados novos até aparecerem no repositório.
+- Workflow: timeout de 350 minutos, agenda a cada 6 horas e `cancel-in-progress: false` para preservar a execução ativa e permitir retomadas sequenciais.
+
+**Conclusão da auditoria:** a fase histórica permanece aberta. A cobertura de 2021–2025 ainda não foi entregue e a base atual não pode ser divulgada como histórico nacional completo.
+
 ## Objetivo desta fase
 
 Construir e integrar ao ABIR TI uma base nacional de imóveis de leilões encerrados entre **01/01/2021 e 09/12/2026**, cobrindo leilões judiciais e extrajudiciais, imóveis residenciais, comerciais, terrenos, rurais e demais tipos.
