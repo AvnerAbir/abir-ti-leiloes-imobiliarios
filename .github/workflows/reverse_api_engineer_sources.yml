@@ -17,7 +17,7 @@ jobs:
   discover:
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 4
       matrix:
         include:
           - { target: caixa, url: "https://www.caixa.gov.br/voce/habitacao/imoveis-venda/Paginas/default.aspx" }
@@ -38,7 +38,7 @@ jobs:
           - { target: mega_leiloes, url: "https://www.megaleiloes.com.br/imoveis" }
           - { target: emgea, url: "https://www.emgeaimoveis.com.br/" }
           - { target: pgfn_comprei, url: "https://comprei.pgfn.gov.br/" }
-          - { target: vendasgov_uniao, url: "https://imoveis.economia.gov.br/" }
+          - { target: vendasgov_uniao, url: "https://imoveis.vendasgov.serpro.gov.br/" }
           - { target: superbid, url: "https://exchange.superbid.net/h/imoveis" }
           - { target: d1lance, url: "https://www.d1lance.com.br/" }
           - { target: biasi, url: "https://www.biasileiloes.com.br/" }
@@ -81,7 +81,7 @@ jobs:
           TARGET_URL: ${{ matrix.url }}
           TARGET: ${{ matrix.target }}
         run: |
-          PROMPT="Investigue a fonte ${TARGET} para obter registros históricos individualizados de imóveis entre 2021 e 2025 (e 2026 quando disponível). Descubra endpoints públicos, APIs, filtros por ano, paginação, detalhes, IDs, datas de evento, resultado e valores. Gere cliente Python tipado e exemplo de coleta paginada. Priorize documentos oficiais, atas e resultados individualizados. Diferencie arrematado/vendido de encerrado sem resultado, deserto, cancelado ou suspenso. Não classifique anúncio removido como venda. Não contorne login, CAPTCHA, paywall, 403/429 ou controles de acesso. Preserve URLs e evidência primária."
+          PROMPT="Investigue a fonte ${TARGET} para obter registros históricos individualizados de imóveis entre 2021 e 2025 (e 2026 quando disponível). Descubra endpoints públicos, APIs, filtros por ano, paginação, detalhes, IDs, datas de evento, resultado e valores. Gere cliente Python tipado e exemplo de coleta paginada e, se possível, um CSV de amostra com registros reais e URLs de evidência. Priorize documentos oficiais, atas e resultados individualizados. Diferencie arrematado/vendido de encerrado sem resultado, deserto, cancelado ou suspenso. Não classifique anúncio removido como venda. Não contorne login, CAPTCHA, paywall, 403/429 ou controles de acesso. Preserve URLs e evidência primária."
           reverse-api-engineer agent --prompt "$PROMPT" --url "$TARGET_URL" --headless --json --no-interactive | tee "$RUNNER_TEMP/rae-result.json"
           python - <<'PY'
           import json, os, sys
