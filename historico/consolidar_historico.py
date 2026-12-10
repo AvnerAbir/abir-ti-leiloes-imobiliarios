@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Consolida registros de leilões com datas de praça vencidas.
+"""Consolida histórico de leilões e integra resultados comprovados das fontes.
 
-Importante: data vencida não comprova arrematação, cancelamento ou resultado.
-Esses registros são gravados como "não verificados", sem inventar resultados.
+Datas vencidas da base ativa NÃO comprovam arrematação. Resultados da fonte
+complementar só são importados com a classificação e evidência fornecidas
+pelo coletor (por exemplo, cartão público "Arrematado por" da Hasta).
 """
 from __future__ import annotations
 
 from pathlib import Path
 import re
-import sys
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE_ATIVA = ROOT / "coleta" / "base_consolidada_com_caixa.csv"
 BASE_HISTORICA = ROOT / "historico" / "base_leiloes_encerrados.csv"
+BASE_COMPLEMENTAR = ROOT / "historico" / "base_leiloes_encerrados_complementar.csv"
 
 COLUNAS = [
     "ID_Registro", "Codigo_Imovel", "Codigo_Leilao", "Numero_Lote",
@@ -24,7 +25,6 @@ COLUNAS = [
     "Desconto_Avaliacao_Percentual", "Link_Anuncio", "Link_Resultado",
     "Fonte_Verificacao", "Data_Verificacao", "Observacoes",
 ]
-
 DATE_FIELDS = ("Data_Primeira_Praca", "Data_Segunda_Praca", "Data_Lance_Inicial")
 
 
@@ -32,64 +32,71 @@ def parse_date(value):
     value = "" if pd.isna(value) else str(value).strip()
     if not value:
         return pd.NaT
-    if re.match(r"^\d{4}-\d{2}-\d{2}", value):
+    if re.match(r"^\\d{4}-\\d{2}-\\d{2}", value):
         return pd.to_datetime(value[:10], format="%Y-%m-%d", errors="coerce")
-    match = re.search(r"(\d{1,2}/\d{1,2}/\d{2,4})", value)
+    match = re.search(r"(\\d{1,2}/\\d{1,2}/\\d{2,4})", value)
     if match:
         return pd.to_datetime(match.group(1), dayfirst=True, errors="coerce")
     return pd.to_datetime(value, dayfirst=True, errors="coerce")
 
 
+def read_csv(path):
+    if not path.exists():
+        return pd.DataFrame(columns=COLUNAS)
+    try:
+        df = pd.read_csv(path, sep=None, engine="python", dtype=str, encoding="utf-8-sig").fillna("")
+    except pd.errors.EmptyDataError:
+        return pd.DataFrame(columns=COLUNAS)
+    for column in COLUNAS:
+        if column not in df.columns:
+            df[column] = ""
+    return df[COLUNAS].copy()
+
+
 def key_for(row):
     parts = [
-        str(row.get("Site_Origem", "")).strip(),
+        str(row.get("Site_Origem", "")).strip().casefold(),
         str(row.get("Codigo_Imovel", "")).strip(),
         str(row.get("Codigo_Leilao", "")).strip(),
         str(row.get("Numero_Lote", "")).strip(),
-        str(row.get("Link_Anuncio", "")).strip(),
+        str(row.get("Link_Resultado", "") or row.get("Link_Anuncio", "")).strip().casefold(),
     ]
-    return "|".join(parts)
+    key = "|".join(parts)
+    return key if key != "||||" else str(row.get("ID_Registro", "")).strip()
 
 
-def main():
+def derive_expired_from_active(today):
     if not BASE_ATIVA.exists():
-        raise SystemExit(f"Base ativa não encontrada: {BASE_ATIVA}")
+        print(f"Base ativa não encontrada; mantendo histórico existente: {BASE_ATIVA}")
+        return pd.DataFrame(columns=COLUNAS)
 
     active = pd.read_csv(BASE_ATIVA, dtype=str, encoding="utf-8-sig").fillna("")
     if active.empty:
-        raise SystemExit("A base ativa está vazia; histórico não foi alterado.")
+        print("Base ativa vazia; nenhum derivado criado.")
+        return pd.DataFrame(columns=COLUNAS)
 
-    dates = pd.DataFrame(index=active.index)
-    for field in DATE_FIELDS:
-        if field in active.columns:
-            dates[field] = active[field].map(parse_date)
-    if dates.empty:
-        raise SystemExit("A base ativa não contém campos de data de praça.")
+    available = [field for field in DATE_FIELDS if field in active.columns]
+    if not available:
+        print("Base ativa sem campos de data de praça; nenhum derivado criado.")
+        return pd.DataFrame(columns=COLUNAS)
 
+    dates = pd.DataFrame({field: active[field].map(parse_date) for field in available}, index=active.index)
     last_event = dates.max(axis=1)
-    today = pd.Timestamp.now().normalize()
     start = today - pd.DateOffset(years=5)
     mask = last_event.notna() & (last_event.dt.normalize() < today) & (last_event.dt.normalize() >= start)
     expired = active.loc[mask].copy()
     event_dates = last_event.loc[expired.index]
 
-    rows = []
     mapping = {
-        "Codigo_Imovel": "Codigo_Imovel",
-        "Codigo_Leilao": "Codigo_Leilao",
-        "Numero_Lote": "Numero_Lote",
-        "Site_Origem": "Site_Origem",
-        "Modalidade": "Modalidade",
-        "Tipo_Imovel": "Tipo_Imovel",
-        "Estado": "Estado",
-        "Municipio": "Municipio",
-        "Bairro": "Bairro",
-        "Endereco": "Endereco",
-        "Valor_Avaliacao": "Valor_Avaliacao",
+        "Codigo_Imovel": "Codigo_Imovel", "Codigo_Leilao": "Codigo_Leilao",
+        "Numero_Lote": "Numero_Lote", "Site_Origem": "Site_Origem",
+        "Modalidade": "Modalidade", "Tipo_Imovel": "Tipo_Imovel",
+        "Estado": "Estado", "Municipio": "Municipio", "Bairro": "Bairro",
+        "Endereco": "Endereco", "Valor_Avaliacao": "Valor_Avaliacao",
         "Valor_Primeira_Praca": "Valor_Primeira_Praca",
-        "Valor_Segunda_Praca": "Valor_Segunda_Praca",
-        "Link": "Link_Anuncio",
+        "Valor_Segunda_Praca": "Valor_Segunda_Praca", "Link": "Link_Anuncio",
     }
+    rows = []
     for idx, source in expired.iterrows():
         row = {column: "" for column in COLUNAS}
         for origin, destination in mapping.items():
@@ -105,35 +112,50 @@ def main():
         )
         row["ID_Registro"] = key_for(row)
         rows.append(row)
+    print(f"Base ativa analisada: {len(active):,}")
+    print(f"Registros derivados com datas vencidas nos últimos cinco anos: {len(rows):,}")
+    return pd.DataFrame(rows, columns=COLUNAS)
 
-    derived = pd.DataFrame(rows, columns=COLUNAS)
-    if BASE_HISTORICA.exists():
-        old = pd.read_csv(BASE_HISTORICA, sep=None, engine="python", dtype=str, encoding="utf-8-sig").fillna("")
-        for column in COLUNAS:
-            if column not in old.columns:
-                old[column] = ""
-        old = old[COLUNAS]
-    else:
-        old = pd.DataFrame(columns=COLUNAS)
 
-    # Preserva registros históricos previamente comprovados; substitui apenas
-    # linhas derivadas da base ativa pela versão recalculada.
+def main():
+    today = pd.Timestamp.now().normalize()
+    old = read_csv(BASE_HISTORICA)
+    complementary = read_csv(BASE_COMPLEMENTAR)
+    derived = derive_expired_from_active(today)
+
+    # Recalcula somente os derivados da base ativa; preserva resultados de fontes.
     if not old.empty:
-        derived_ids = set(derived["ID_Registro"].astype(str))
         is_derived = old["Fonte_Verificacao"].astype(str).eq("Datas de praça na base ativa ABIR TI")
-        old = old.loc[~(is_derived & old["ID_Registro"].astype(str).isin(derived_ids))]
+        old = old.loc[~is_derived].copy()
 
-    combined = pd.concat([old, derived], ignore_index=True)
+    frames = [frame for frame in (old, complementary, derived) if not frame.empty]
+    combined = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=COLUNAS)
+    combined = combined[COLUNAS].fillna("")
     combined["_key"] = combined.apply(key_for, axis=1)
-    combined.loc[combined["_key"].eq("||||"), "_key"] = combined.loc[combined["_key"].eq("||||"), "ID_Registro"]
     combined = combined.drop_duplicates(subset=["_key"], keep="first").drop(columns=["_key"])
-    combined = combined[COLUNAS]
+
+    # Normaliza datas e mantém apenas a janela histórica solicitada.
+    parsed = combined["Data_Encerramento"].map(parse_date)
+    start = pd.Timestamp(year=2021, month=1, day=1)
+    end = today
+    valid_period = parsed.notna() & (parsed >= start) & (parsed <= end)
+    outside = int((~valid_period).sum())
+    combined = combined.loc[valid_period].copy()
     combined.to_csv(BASE_HISTORICA, index=False, sep=";", encoding="utf-8-sig")
 
-    print(f"Base ativa analisada: {len(active):,}")
-    print(f"Registros com datas de praça vencidas nos últimos cinco anos: {len(derived):,}")
-    print(f"Total gravado na base histórica (inclui registros anteriores): {len(combined):,}")
-    print("Todos os registros derivados foram classificados como resultado não verificado.")
+    years = parsed.loc[valid_period].dt.year.value_counts().sort_index()
+    print(f"Histórico anterior preservado: {len(old):,}")
+    print(f"Registros da base complementar integrados: {len(complementary):,}")
+    print(f"Registros derivados (resultado não verificado): {len(derived):,}")
+    print(f"Registros sem data válida ou fora do período ignorados: {outside:,}")
+    print(f"TOTAL consolidado 2021–{today.year}: {len(combined):,}")
+    print("Distribuição por ano:")
+    for year in range(2021, today.year + 1):
+        print(f"{year}: {int(years.get(year, 0)):,}")
+    if not complementary.empty:
+        print("Distribuição de resultados da fonte complementar:")
+        print(complementary["Resultado"].value_counts(dropna=False).to_string())
+    print(f"Arquivo consolidado gravado: {BASE_HISTORICA}")
 
 
 if __name__ == "__main__":
