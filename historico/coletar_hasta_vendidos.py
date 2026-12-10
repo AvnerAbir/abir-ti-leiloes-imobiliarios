@@ -104,7 +104,11 @@ def main():
     soup = BeautifulSoup(first, "html.parser")
     body_text = clean(soup.get_text(" ", strip=True))
     pages = re.search(r"Página\s+1\s+de\s+(\d+)", body_text, re.I)
-    total_pages = int(pages.group(1)) if pages else 1
+    if not pages:
+        raise RuntimeError("Não foi possível identificar a paginação do catálogo Hasta; coleta cancelada para evitar importar apenas a primeira página.")
+    total_pages = int(pages.group(1))
+    if total_pages < 1 or total_pages > 1000:
+        raise RuntimeError(f"Quantidade de páginas inesperada no catálogo Hasta: {total_pages}")
     print(f"Catálogo Hasta: {total_pages} páginas")
     cards = {}
     for page in range(1, total_pages + 1):
@@ -121,6 +125,9 @@ def main():
         if page % 10 == 0:
             print(f"Páginas lidas: {page}/{total_pages}; fichas únicas: {len(cards)}")
         time.sleep(random.uniform(0.8, 1.8))
+
+    if not cards:
+        raise RuntimeError("Nenhuma ficha de imóvel arrematado foi identificada no catálogo Hasta.")
 
     rows = []
     consecutive_errors = 0
@@ -185,7 +192,7 @@ def main():
             "Data_Encerramento": event_date,
             "Resultado": "Arrematado — valor informado na listagem Hasta",
             "Valor_Arrematacao": money(card),
-            "Link_Anuncio": url,
+            "Link_Anuncio": official or url,
             "Link_Resultado": url,
             "Fonte_Verificacao": "Hasta — catálogo público de imóveis vendidos",
             "Data_Verificacao": today,
