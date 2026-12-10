@@ -269,7 +269,7 @@
       "tipo": "portal_bancario_oficial_leiloes_e_venda_direta",
       "situacao": "arquivo_publico_2021_2026_com_126_documentos_amostra_individual_integrada_historico_em_expansao",
       "periodo": "Arquivo oficial de andamento de vendas consultado em 10/12/2026: 126 documentos em três páginas, com registros identificados de 2021, 2022, 2023, 2024, 2025 e 2026. Cobertura individual por imóvel ainda em extração.",
-      "nota": "Índice oficial: https://www.banrisul.com.br/bob/site/data/licitacoes/bmxz00bt_AndamentoVendasImoveis_pag1.html (páginas pag2 e pag3). Os avisos individuais encaminham a editais PDF com endereço, matrícula, datas e valores por imóvel. Foi integrado 1 imóvel do edital 0013028/2022 (matrícula 751, Igrejinha/RS), mantendo Resultado não verificado porque o edital não comprova arrematação. Prosseguir extraindo PDFs/atas e resultados dos leiloeiros; o número de documentos do índice não equivale ao número de imóveis."
+      "nota": "Índice oficial: https://www.banrisul.com.br/bob/site/data/licitacoes/bmxz00bt_AndamentoVendasImoveis_pag1.html (páginas pag2 e pag3). Os avisos individuais encaminham a editais PDF com endereço, matrícula, datas e valores por imóvel. Foram integrados 11 imóveis de três editais: 0013028/2022 (1 imóvel em Igrejinha/RS), 0013022/2021 (1 imóvel em Passo Fundo/RS) e 0013023/2022 (9 imóveis em Porto Alegre/RS). Todos permanecem com Resultado não verificado porque os editais não comprovam arrematação. Prosseguir extraindo PDFs/atas e resultados dos leiloeiros; o número de documentos do índice não equivale ao número de imóveis."
     },
     {
       "id": "sicoob",
