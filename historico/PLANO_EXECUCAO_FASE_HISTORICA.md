@@ -2,17 +2,20 @@
 
 **Status em 09/12/2026:** planejamento operacional registrado. A coleta histórica individualizada ainda NÃO foi concluída. A base atual de encerrados não deve ser apresentada como histórico nacional completo.
 
-## Auditoria objetiva — 10/12/2026
+## Auditoria objetiva — 10/12/2026 (atualizada)
 
-- `historico/base_leiloes_encerrados.csv`: 701 registros publicados.
-- Distribuição: 2026 = 701; 2021–2025 = zero registros.
-- Origens: Portal Zuk 443; Lance no Leilão 246; Mega Leilões 10; Portal Seu Imóvel BB 2.
-- Resultado: os 701 registros estão classificados como **“Encerrado — resultado não verificado”**. Portanto, nenhum deles comprova arrematação.
-- `coleta/base_consolidada_com_caixa.csv`: 27.171 registros ativos; a base ativa não substitui o histórico individualizado de resultados.
-- A coleta Hasta está em execução no GitHub Actions (run `48538861383`); na última conferência, o CSV complementar ainda não havia sido publicado. Não contabilizar dados novos até aparecerem no repositório.
-- Workflow: timeout de 350 minutos, agenda a cada 6 horas e `cancel-in-progress: false` para preservar a execução ativa e permitir retomadas sequenciais.
+- `coleta/base_consolidada_leiloes.csv`: **1.158 imóveis** na base ativa; 14 registros do Eu Leilão foram integrados nesta fase, com cidade, UF e URL.
+- `historico/base_leiloes_encerrados.csv`: **805 registros**. Distribuição por data de encerramento: 2021 = 38; 2022 = 35; 2023 = 2; 2024 = 0; 2025 = 5; 2026 = 725.
+- `historico/base_leiloes_encerrados_complementar.csv`: **90 registros**. Distribuição: 2021 = 40; 2022 = 37; 2023 = 5; 2024 = 2; 2025 = 6. Origens: Banco do Brasil (75), SPU/VendasGov (5) e BuscAI Leilões (10).
+- A amostra BuscAI foi integrada com 10 imóveis de SP e datas de praça entre 2021 e 2025. A fonte declara que as praças passaram, mas não confirma o resultado; todos foram classificados como **“Praças encerradas — resultado não confirmado”**, nunca como vendidos.
+- A amostra Eu Leilão na base ativa acrescentou 14 registros históricos qualificados: 2022 = 4; 2023 = 1; 2024 = 7; 2025 = 2.
+- Auditoria estrutural do complementar após a inclusão: 24 colunas em todas as 90 linhas; **zero linhas com quantidade de campos incorreta**.
+- As duas bases históricas somam 895 linhas brutas (805 + 90). A deduplicação cruzada entre elas ainda precisa ser concluída antes de divulgar um total único de imóveis históricos.
+- Cobertura ainda insuficiente: 2024 tem apenas 2 registros no complementar e nenhum na base histórica principal; 2023 também permanece baixo. A janela 2021–2025 não está completa.
+- CAIXA: documentação oficial indica consulta de resultados homologados por UF, modalidade e ano desde maio de 2019, mas o portal respondeu com bloqueio/desafio neste ambiente. Não contornar a proteção; retomar por arquivos oficiais acessíveis ou atas de leiloeiros parceiros.
+- Hasta: coleta pausada por solicitação do usuário; não executar nesta etapa.
 
-**Conclusão da auditoria:** a fase histórica permanece aberta. A cobertura de 2021–2025 ainda não foi entregue e a base atual não pode ser divulgada como histórico nacional completo.
+**Conclusão da auditoria:** a base foi ampliada e os novos dados foram gravados no GitHub, mas a fase histórica permanece aberta. Não apresentar os registros de praça vencida como arrematações confirmadas nem afirmar que todos os anos de 2021–2025 estão cobertos.
 
 ## Objetivo desta fase
 
