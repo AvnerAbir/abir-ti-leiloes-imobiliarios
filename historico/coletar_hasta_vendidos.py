@@ -30,14 +30,22 @@ COLS = [
 SESSION = requests.Session()
 SESSION.headers.update(HEADERS)
 
+class PageNotFoundError(Exception):
+    pass
+
+class AccessBlockedError(Exception):
+    pass
+
 def get(url):
     """Acesso público com pausas variáveis e retentativas; nunca contorna bloqueios."""
     last_error = None
     for attempt in range(5):
         try:
             response = SESSION.get(url, timeout=(25, 65))
+            if response.status_code == 404:
+                raise PageNotFoundError(f"Página não encontrada (404): {url}")
             if response.status_code in (403, 429):
-                raise RuntimeError(
+                raise AccessBlockedError(
                     f"Bloqueio HTTP {response.status_code}; coleta interrompida sem tentar contornar."
                 )
             if response.status_code >= 500:
@@ -46,7 +54,7 @@ def get(url):
                 )
             response.raise_for_status()
             return response.text
-        except RuntimeError:
+        except (AccessBlockedError, PageNotFoundError):
             raise
         except requests.exceptions.RequestException as exc:
             last_error = exc
@@ -75,6 +83,21 @@ def find_card_text(anchor):
             return txt
     return clean(anchor.get_text(" ", strip=True))
 
+def persist(rows):
+    """Grava o progresso sem apagar registros anteriores, permitindo retomada segura."""
+    new = pd.DataFrame(rows, columns=COLS)
+    if OUT.exists():
+        old = pd.read_csv(OUT, sep=None, engine="python", dtype=str, encoding="utf-8-sig").fillna("")
+        for col in COLS:
+            if col not in old:
+                old[col] = ""
+        new = pd.concat([old[COLS], new], ignore_index=True)
+    if not new.empty:
+        new = new.drop_duplicates(subset=["ID_Registro"], keep="last")
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    new.to_csv(OUT, index=False, sep=";", encoding="utf-8-sig")
+    return len(new)
+
 def main():
     today = pd.Timestamp.now().strftime("%d/%m/%Y")
     first = get(BASE)
@@ -100,8 +123,24 @@ def main():
         time.sleep(random.uniform(2.5, 6.5))
 
     rows = []
+    consecutive_errors = 0
     for n, (url, card) in enumerate(cards.items(), 1):
-        html = get(url)
+        try:
+            html = get(url)
+        except PageNotFoundError:
+            print(f"Ficha indisponível (404), ignorada: {url}")
+            continue
+        except AccessBlockedError:
+            persist(rows)
+            raise
+        except RuntimeError as exc:
+            consecutive_errors += 1
+            print(f"Falha ao consultar ficha {n}/{len(cards)}: {exc}")
+            if consecutive_errors >= 15:
+                print("15 falhas consecutivas; pausa segura da coleta. Progresso parcial preservado.")
+                break
+            continue
+        consecutive_errors = 0
         detail = BeautifulSoup(html, "html.parser")
         text = clean(detail.get_text(" ", strip=True))
         title = clean(detail.find("h1").get_text(" ", strip=True)) if detail.find("h1") else clean(detail.title.get_text(" ", strip=True) if detail.title else "")
@@ -152,23 +191,16 @@ def main():
             if pd.notna(parsed) and parsed.year >= 2021 and parsed.year <= 2026:
                 rows.append(row)
         if n % 100 == 0:
-            print(f"Fichas detalhadas: {n}/{len(cards)}; registros 2021–2026 válidos: {len(rows)}")
+            total = persist(rows)
+            print(f"Fichas detalhadas: {n}/{len(cards)}; registros válidos nesta coleta: {len(rows)}; total preservado: {total}")
         time.sleep(random.uniform(2.5, 6.5))
 
-    new = pd.DataFrame(rows, columns=COLS)
-    if OUT.exists():
-        old = pd.read_csv(OUT, sep=None, engine="python", dtype=str, encoding="utf-8-sig").fillna("")
-        for col in COLS:
-            if col not in old:
-                old[col] = ""
-        new = pd.concat([old[COLS], new], ignore_index=True)
-    if not new.empty:
-        new = new.drop_duplicates(subset=["ID_Registro"], keep="last")
-    new.to_csv(OUT, index=False, sep=";", encoding="utf-8-sig")
-    print(f"Registros Hasta históricos individualizados gravados: {len(new)}")
+    total = persist(rows)
+    print(f"Registros Hasta históricos individualizados gravados/preservados: {total}")
     print("Distribuição por ano:")
-    if not new.empty:
-        print(pd.to_datetime(new["Data_Encerramento"], dayfirst=True, errors="coerce").dt.year.value_counts().sort_index().to_string())
+    final = pd.read_csv(OUT, sep=";", dtype=str, encoding="utf-8-sig").fillna("") if OUT.exists() else pd.DataFrame()
+    if not final.empty:
+        print(pd.to_datetime(final["Data_Encerramento"], dayfirst=True, errors="coerce").dt.year.value_counts().sort_index().to_string())
 
 if __name__ == "__main__":
     try:
