@@ -9,7 +9,7 @@
     "2025",
     "2026"
   ],
-  "observacao": "Cadastro de fontes para coleta de registros individualizados. A presença nesta lista não significa que os dados já foram importados. Resultado só é considerado confirmado quando a fonte individual ou documento primário o comprova.",
+  "observacao": "Cadastro de fontes para coleta de registros individualizados. A presença nesta lista não significa que os dados já foram importados. Resultado só é considerado confirmado quando a fonte individual ou documento primário o comprova. Fontes bancárias oficiais Caixa e BB foram priorizadas em 10/12/2026; presença e cobertura individualizada ainda dependem de coleta.",
   "fontes": [
     {
       "id": "hasta_vendidos",
@@ -89,19 +89,21 @@
     },
     {
       "id": "seu_imovel_bb",
-      "nome": "Seu Imóvel BB",
+      "nome": "Banco do Brasil — Seu Imóvel BB",
       "url": "https://www.seuimovelbb.com.br/",
-      "tipo": "portal_bancario",
-      "situacao": "fonte_ativa_historico_a_complementar",
-      "periodo": "A confirmar por registro"
+      "tipo": "portal_bancario_oficial",
+      "situacao": "portal_oficial_confirmado_historico_individual_a_mapear",
+      "periodo": "Portal digital em operação desde 2021; BB informou mais de 7 mil imóveis negociados desde 2021, mas não confirmou que o histórico completo seja público e exportável.",
+      "nota": "O portal oficial apresenta IDs de imóveis e direciona ao parceiro de comercialização. O BB declara que parte das vendas é publicada no Diário Oficial. Investigar catálogo/API e mapear anúncios antigos; cruzar resultados com publicações oficiais e parceiros. Não inferir venda apenas por anúncio removido."
     },
     {
       "id": "caixa",
-      "nome": "Caixa — Venda de Imóveis",
-      "url": "https://venda-imoveis.caixa.gov.br/",
-      "tipo": "portal_bancario",
-      "situacao": "pausada_captcha",
-      "periodo": "Validar arquivos oficiais históricos"
+      "nome": "CAIXA — Venda de Imóveis / Resultado das Licitações",
+      "url": "https://www.caixa.gov.br/voce/habitacao/imoveis-venda/Paginas/default.aspx",
+      "tipo": "portal_bancario_oficial_resultados",
+      "situacao": "fonte_oficial_confirmada_retroativo_2019_a_mapear",
+      "periodo": "Documentação oficial informa resultados homologados desde maio/2019; cobre a janela 2021–2025 em princípio, sujeito à disponibilidade por UF/modalidade/ano.",
+      "nota": "Portal oficial orienta consultar Resultado das Licitações por UF, modalidade e ano, e baixar edital e arquivo de resultado. O arquivo de resultado distingue Valor Venda (lance mínimo) e Valor Oferta (valor vendido). Coletar PDFs/arquivos e extrair por imóvel; respeitar os arquivos públicos e não acessar área autenticada Meus Resultados."
     },
     {
       "id": "brb",
@@ -194,16 +196,18 @@
       "nome": "Banco Inter — imóveis",
       "url": "https://www.bancointer.com.br/",
       "tipo": "portal_bancario",
-      "situacao": "mapear_canal_oficial_e_historico",
-      "periodo": "Histórico 2021–2026 não confirmado"
+      "situacao": "fonte_secundaria_a_pesquisar",
+      "periodo": "Histórico 2021–2026 não confirmado",
+      "nota": "Mapear leiloeiros parceiros e histórico público individual; não usar como resultado sem documento/registro."
     },
     {
       "id": "banco_safra",
       "nome": "Banco Safra — imóveis",
       "url": null,
       "tipo": "portal_bancario",
-      "situacao": "mapear_canal_oficial_e_historico",
-      "periodo": "Histórico 2021–2026 não confirmado"
+      "situacao": "fonte_secundaria_a_pesquisar",
+      "periodo": "Histórico 2021–2026 não confirmado",
+      "nota": "Mapear canal oficial de venda de imóveis e histórico público individual."
     },
     {
       "id": "martelo_batido_dados_abertos",
@@ -213,6 +217,33 @@
       "situacao": "dataset_publico_cc_by_4_0_identificado_nao_individualizado",
       "periodo": "Séries anuais 2014–2025; arquivo CSV descrito com 2.123 linhas agregadas por Brasil/UF/cidade/banco/tipo/ano.",
       "nota": "Usar somente para indicadores agregados e checagem de cobertura. Não contém uma linha por imóvel e não deve ser importado como fichas individuais. Atribuir crédito conforme licença CC BY 4.0."
+    },
+    {
+      "id": "bradesco",
+      "nome": "Bradesco — Leilões de Imóveis",
+      "url": "https://banco.bradesco/html/classic/produtos-servicos/leiloes/index.shtm",
+      "tipo": "portal_bancario",
+      "situacao": "fonte_oficial_a_validar_historico_2021_2025",
+      "periodo": "Histórico individual ainda não confirmado",
+      "nota": "Localizar editais, leiloeiros parceiros, atas e resultados de eventos encerrados. Classificar venda somente com ata ou resultado explícito."
+    },
+    {
+      "id": "santander",
+      "nome": "Santander — Imóveis / leilões",
+      "url": "https://www.santander.com.br/",
+      "tipo": "portal_bancario",
+      "situacao": "fonte_oficial_a_validar_historico_2021_2025",
+      "periodo": "Histórico individual ainda não confirmado",
+      "nota": "Mapear portal de venda e parceiros, buscando resultados e atas de leilões entre 2021 e 2025."
+    },
+    {
+      "id": "itau",
+      "nome": "Itaú — Imóveis / leilões",
+      "url": "https://www.itau.com.br/",
+      "tipo": "portal_bancario",
+      "situacao": "fonte_oficial_a_validar_historico_2021_2025",
+      "periodo": "Histórico individual ainda não confirmado",
+      "nota": "Mapear portal de venda e parceiros, buscando resultados e atas de leilões entre 2021 e 2025."
     }
   ]
 }
