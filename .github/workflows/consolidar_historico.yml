@@ -10,7 +10,7 @@ on:
       - "coleta/base_consolidada_com_caixa.csv"
       - ".github/workflows/consolidar_historico.yml"
   schedule:
-    - cron: "0 18 * * *"
+    - cron: "0 */6 * * *"
 
 permissions:
   contents: write
