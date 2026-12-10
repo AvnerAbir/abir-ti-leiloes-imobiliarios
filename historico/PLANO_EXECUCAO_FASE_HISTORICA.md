@@ -108,3 +108,18 @@ A fase só será considerada concluída quando:
 6. Só então avançar para a próxima etapa do produto.
 
 **Regra de gestão:** priorizar volume útil e rastreabilidade, seguindo o princípio MVP do ABIR TI. Não bloquear a entrega por campos secundários ausentes; aperfeiçoar conforme retorno dos usuários. Nunca declarar coleta, teste, publicação ou cobertura concluídos sem evidência verificável.
+
+## Atualização de execução — 10/12/2026 12:37 UTC
+
+**Primeira fonte histórica individualizada efetivamente integrada: Banco do Brasil (RIC 624/2023).**
+
+- Fonte pública: https://www.camara.leg.br/proposicoesWeb/prop_mostrarintegra?codteor=2283443
+- O documento do BB informa 200 imóveis ofertados em 82 leilões oficiais e 185 vendas no período de 2019 até 29/03/2023.
+- O coletor `historico/coletar_bb_ric624.py` foi criado e executado com sucesso no GitHub Actions.
+- Na primeira execução, o PDF teve 198 linhas tabulares identificadas; 78 registros estavam no intervalo 2021–2023 e 75 foram mantidos no CSV complementar após deduplicação por identificador de origem.
+- A consolidação inicial reteve 72 registros BB (60 arrematados e 12 encerrados sem arrematação confirmada), mas a auditoria encontrou três colisões na chave genérica: um código bancário/um leilão aparece associado a matrículas diferentes. Foi corrigida a chave do consolidado para preservar os identificadores compostos BB (código + matrícula + leilão + data). A próxima execução deve validar o total após essa correção.
+- Base publicada na primeira execução: 797 registros; 2021 = 35, 2022 = 35, 2023 = 2, 2024 = 0, 2025 = 0 e 2026 = 725. O histórico de 2026 continua sendo apenas “resultado não verificado” derivado de datas vencidas.
+- O coletor BB não fornece URL individual de anúncio; mantém a URL do documento oficial como evidência e registra o identificador bancário, matrícula, leilão, data, lance mínimo, arremate e leiloeiro.
+- A cobertura BB recuperada até aqui é parcial: este documento não cobre 2024–2025 e não representa os 7 mil imóveis agregados anunciados pelo BB desde 2021.
+
+**Próximas ações:** (1) confirmar a nova contagem após a correção de chave; (2) implementar a extração retrospectiva CAIXA a partir do Resultado das Licitações (consulta pública por UF/modalidade/ano, com arquivos de resultado); (3) obter fontes individualizadas para 2024–2025 e demais portais; (4) auditar duplicidades e links antes de considerar a fase concluída.
