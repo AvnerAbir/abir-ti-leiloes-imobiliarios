@@ -1,13 +1,16 @@
 name: Reverse API Engineer - descobrir APIs públicas
 
 on:
+  push:
+    paths:
+      - ".github/workflows/reverse_api_engineer.yml"
   workflow_dispatch:
     inputs:
       target:
         description: Fonte para investigar
         required: true
         type: choice
-        options: [hasta, leilao_aqui, busca_leiloes]
+        options: [caixa, banco_do_brasil, hasta, leilao_aqui, busca_leiloes]
       extra_goal:
         description: Objetivo adicional (opcional)
         required: false
@@ -56,7 +59,14 @@ jobs:
         id: target
         shell: bash
         run: |
-          case "${{ inputs.target }}" in
+          TARGET="${{ inputs.target || 'caixa' }}"
+          case "$TARGET" in
+            caixa)
+              echo 'url=https://www.caixa.gov.br/voce/habitacao/imoveis-venda/Paginas/default.aspx' >> "$GITHUB_OUTPUT"
+              echo 'goal=Investigue o portal oficial de venda de imóveis da CAIXA e a seção pública Resultado das Licitações. Identifique endpoints, APIs, formulários e arquivos públicos por UF, modalidade e ano (2021 a 2025; também 2026). Priorize resultados homologados, PDFs/CSVs de resultados, IDs dos imóveis, valor de venda e valor efetivamente ofertado/vendido. Gere cliente Python tipado e exemplo de coleta retrospectiva paginada. Não acesse Meus Resultados autenticado nem contorne CAPTCHA, login, paywall, 403/429 ou controles de acesso.' >> "$GITHUB_OUTPUT" ;;
+            banco_do_brasil)
+              echo 'url=https://www.seuimovelbb.com.br/' >> "$GITHUB_OUTPUT"
+              echo 'goal=Investigue o portal oficial Seu Imóvel BB e as publicações oficiais/Diário Oficial relacionadas à venda de imóveis do Banco do Brasil desde 2021. Identifique APIs públicas, catálogo, paginação, IDs, parceiros e documentos/atas/resultados por imóvel, com datas e valores efetivamente vendidos. Gere cliente Python tipado e exemplo de coleta retrospectiva. Não classifique anúncio removido como vendido sem evidência. Não contorne login, CAPTCHA, paywall, 403/429 ou controles de acesso.' >> "$GITHUB_OUTPUT" ;;
             hasta)
               echo 'url=https://hasta.com.br/vendidos' >> "$GITHUB_OUTPUT"
               echo 'goal=Investigue somente endpoints HTTP usados pelo catálogo público de vendidos. Identifique pesquisa, paginação, detalhes, datas e campos de resultado/arrematação. Gere cliente Python tipado e exemplo paginado. Não contorne CAPTCHA, login, paywall, 403/429 ou controles de acesso.' >> "$GITHUB_OUTPUT" ;;
