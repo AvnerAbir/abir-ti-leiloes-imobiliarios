@@ -258,9 +258,9 @@
       "id": "sggd_sp_leiloes",
       "nome": "Governo do Estado de São Paulo — SGGD / Diário Oficial",
       "url": "https://www.sggd.sp.gov.br/sggd/transparencia/licitacoes_contratos/leiloes/",
-      "situacao": "integrado_parcial_4_registros_oficiais_2024_2025",
-      "periodo": "Amostra oficial de 4 imóveis; duas fichas com data da sessão confirmada em 2025 e duas fichas com data de sessão não localizada.",
-      "nota": "Foram integrados 4 imóveis identificados em atos oficiais de homologação/adjudicação: um arrematado por R$ 4.115.000,00 e três declarados desertos. Quando a data da sessão pública não foi localizada no documento de resultado, Data_Encerramento ficou vazia; não usar data de homologação como data do leilão. Referências individuais estão em Link_Resultado."
+      "situacao": "integrado_parcial_10_registros_oficiais_2024_2025",
+      "periodo": "Amostra oficial de 10 imóveis; duas fichas com data da sessão confirmada em 2025 e oito registros de 2024 sem data exata de sessão localizada.",
+      "nota": "Foram integrados 10 imóveis identificados em atos oficiais e na planilha SGGD/TCE Desertas e Fracassadas 2024: 1 arrematado por R$ 4.115.000,00 e 9 declarados desertos. Dois registros possuem data da sessão confirmada em 2025; oito registros do ano de 2024 estão sem data exata da sessão. Três lotes suspensos por liminar foram excluídos, assim como um SGI 43.361 com status conflitante entre dois processos distintos. Quando a data da sessão pública não foi localizada, Data_Encerramento ficou vazia; não usar data de homologação como data do leilão. Referências individuais estão em Link_Resultado."
     }
   ]
 }
