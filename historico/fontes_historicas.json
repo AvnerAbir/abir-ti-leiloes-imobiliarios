@@ -253,6 +253,14 @@
       "situacao": "integrado_parcial_2021_2023",
       "periodo": "Documento público do BB encaminhado à Câmara em 2023; relação 2019–2023. Coletor integrado para eventos de 2021–2023; não cobre 2024–2025.",
       "nota": "Registra código bancário, cidade/UF, endereço, matrícula, vendido (S/N), número/data do leilão, lance mínimo, valor de venda/arremate, leiloeiro e tentativas fracassadas. Documento informa 200 imóveis ofertados em 82 leilões e 185 vendas até 29/03/2023. Não inferir URL individual de anúncio; usar o documento como evidência. Fonte oficial pública."
+    },
+    {
+      "id": "sggd_sp_leiloes",
+      "nome": "Governo do Estado de São Paulo — SGGD / Diário Oficial",
+      "url": "https://www.sggd.sp.gov.br/sggd/transparencia/licitacoes_contratos/leiloes/",
+      "situacao": "integrado_parcial_4_registros_oficiais_2024_2025",
+      "periodo": "Amostra oficial de 4 imóveis; duas fichas com data da sessão confirmada em 2025 e duas fichas com data de sessão não localizada.",
+      "nota": "Foram integrados 4 imóveis identificados em atos oficiais de homologação/adjudicação: um arrematado por R$ 4.115.000,00 e três declarados desertos. Quando a data da sessão pública não foi localizada no documento de resultado, Data_Encerramento ficou vazia; não usar data de homologação como data do leilão. Referências individuais estão em Link_Resultado."
     }
   ]
 }
