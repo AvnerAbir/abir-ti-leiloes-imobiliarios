@@ -39,9 +39,9 @@ class AccessBlockedError(Exception):
 def get(url):
     """Acesso público com pausas variáveis e retentativas; nunca contorna bloqueios."""
     last_error = None
-    for attempt in range(5):
+    for attempt in range(3):
         try:
-            response = SESSION.get(url, timeout=(25, 65))
+            response = SESSION.get(url, timeout=(12, 30))
             if response.status_code == 404:
                 raise PageNotFoundError(f"Página não encontrada (404): {url}")
             if response.status_code in (403, 429):
@@ -58,12 +58,12 @@ def get(url):
             raise
         except requests.exceptions.RequestException as exc:
             last_error = exc
-            if attempt == 4:
+            if attempt == 2:
                 break
-            delay = random.uniform(8.0, 18.0) * (attempt + 1)
+            delay = random.uniform(2.0, 5.0) * (attempt + 1)
             print(f"Falha temporária ({attempt + 1}/5) em {url}: {exc}. Nova tentativa em {delay:.1f}s.")
             time.sleep(delay)
-    raise RuntimeError(f"Não foi possível acessar {url} após 5 tentativas: {last_error}")
+    raise RuntimeError(f"Não foi possível acessar {url} após 3 tentativas: {last_error}")
 
 def clean(s):
     return re.sub(r"\s+", " ", s or "").strip()
@@ -124,11 +124,24 @@ def main():
             cards[href] = card
         if page % 10 == 0:
             print(f"Páginas lidas: {page}/{total_pages}; fichas únicas: {len(cards)}")
-        time.sleep(random.uniform(0.8, 1.8))
+        time.sleep(random.uniform(0.15, 0.35))
 
     if not cards:
         raise RuntimeError("Nenhuma ficha de imóvel arrematado foi identificada no catálogo Hasta.")
 
+    existing_codes = set()
+    if OUT.exists():
+        try:
+            previous = pd.read_csv(OUT, sep=None, engine="python", dtype=str, encoding="utf-8-sig").fillna("")
+            if "Codigo_Imovel" in previous.columns:
+                existing_codes = set(previous["Codigo_Imovel"].astype(str).str.strip()) - {"", "nan"}
+        except Exception as exc:
+            print(f"Aviso: não foi possível ler base anterior para deduplicação: {exc}")
+    before = len(cards)
+    cards = {u: card for u, card in cards.items()
+             if (re.search(r"/imovel/(\\d+)", u) is None
+                 or re.search(r"/imovel/(\\d+)", u).group(1) not in existing_codes)}
+    print(f"Fichas já coletadas ignoradas: {before - len(cards)}; novas para detalhar: {len(cards)}")
     rows = []
     consecutive_errors = 0
     not_found = 0
@@ -210,7 +223,7 @@ def main():
         if n % 100 == 0:
             total = persist(rows)
             print(f"Fichas detalhadas: {n}/{len(cards)}; registros válidos nesta coleta: {len(rows)}; total preservado: {total}")
-        time.sleep(random.uniform(1.0, 2.0))
+        time.sleep(random.uniform(0.15, 0.35))
 
     total = persist(rows)
     print(f"Fichas no catálogo: {len(cards)}")
