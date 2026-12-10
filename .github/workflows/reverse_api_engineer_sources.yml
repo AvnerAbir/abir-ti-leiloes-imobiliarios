@@ -1,0 +1,95 @@
+name: Reverse API Engineer - demais fontes históricas
+
+on:
+  push:
+    paths:
+      - ".github/workflows/reverse_api_engineer_sources.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reverse-api-engineer-demais-fontes
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - { target: caixa, url: "https://www.caixa.gov.br/voce/habitacao/imoveis-venda/Paginas/default.aspx" }
+          - { target: banco_do_brasil, url: "https://www.seuimovelbb.com.br/" }
+          - { target: bradesco, url: "https://banco.bradesco/html/classic/produtos-servicos/leiloes/index.shtm" }
+          - { target: santander, url: "https://www.santander.com.br/" }
+          - { target: itau, url: "https://www.itau.com.br/" }
+          - { target: leilao_aqui, url: "https://leilaoaqui.com.br/resultados" }
+          - { target: busca_leiloes, url: "https://buscaileiloes.com.br/encerrados?ver=todos" }
+          - { target: capta, url: "https://captaleiloes.com.br/" }
+          - { target: bidhero, url: "https://www.bidhero.com.br/busca?auctionTypes=Extrajudicial" }
+          - { target: imoveis_leilao, url: "https://imoveiseleilao.com.br/busca" }
+          - { target: eu_leilao, url: "https://euleilao.com.br/leiloes/imoveis" }
+          - { target: start, url: "https://startleilao.com/" }
+          - { target: pestana, url: "https://www.pestanaleiloes.com.br/" }
+          - { target: zuk, url: "https://www.portalzuk.com.br/" }
+          - { target: lance_no_leilao, url: "https://www.lancenoleilao.com.br/" }
+          - { target: mega_leiloes, url: "https://www.megaleiloes.com.br/imoveis" }
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+      - name: Preparar Python e Node
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Reverse API Engineer
+        run: |
+          python -m pip install --upgrade pip uv
+          uv tool install reverse-api-engineer
+      - name: Configurar agente gratuito
+        run: |
+          mkdir -p "$HOME/.reverse-api"
+          cat > "$HOME/.reverse-api/config.json" <<'JSON'
+          {
+            "sdk": "opencode",
+            "agent_provider": "auto",
+            "opencode_provider": "opencode",
+            "opencode_model": "big-pickle",
+            "opencode_auto_start": true,
+            "output_language": "python",
+            "output_dir": "${{ github.workspace }}/artifacts/reverse-api-engineer"
+          }
+          JSON
+      - name: Investigar fonte e período 2021–2025
+        env:
+          TARGET_URL: ${{ matrix.url }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          PROMPT="Investigue a fonte ${TARGET} para obter registros históricos individualizados de imóveis entre 2021 e 2025 (e 2026 quando disponível). Descubra endpoints públicos, APIs, filtros por ano, paginação, detalhes, IDs, datas de evento, resultado e valores. Gere cliente Python tipado e exemplo de coleta paginada. Priorize documentos oficiais, atas e resultados individualizados. Diferencie arrematado/vendido de encerrado sem resultado, deserto, cancelado ou suspenso. Não classifique anúncio removido como venda. Não contorne login, CAPTCHA, paywall, 403/429 ou controles de acesso. Preserve URLs e evidência primária."
+          reverse-api-engineer agent --prompt "$PROMPT" --url "$TARGET_URL" --headless --json --no-interactive | tee "$RUNNER_TEMP/rae-result.json"
+          python - <<'PY'
+          import json, os, sys
+          p=os.path.join(os.environ['RUNNER_TEMP'], 'rae-result.json')
+          try: data=json.load(open(p, encoding='utf-8'))
+          except Exception as e: print(f'Saída JSON inválida: {e}', file=sys.stderr); sys.exit(1)
+          if data.get('status') != 'ok':
+              print('Investigação não concluiu: '+str(data.get('error')), file=sys.stderr)
+              sys.exit(1)
+          print('Fonte investigada; script:', data.get('script_path'))
+          PY
+      - name: Guardar artefatos para integração
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fonte-${{ matrix.target }}-${{ github.run_number }}
+          path: |
+            artifacts/reverse-api-engineer/
+            ${{ runner.temp }}/rae-result.json
+          if-no-files-found: warn
+          retention-days: 14
