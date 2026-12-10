@@ -37,16 +37,17 @@ jobs:
       - name: Instalar Reverse API Engineer
         run: |
           python -m pip install --upgrade pip uv
-          uv tool install 'reverse-api-engineer[manual]'
-      - name: Instalar navegador Chromium
-        run: playwright install --with-deps chromium
-      - name: Configurar RAE
+          uv tool install reverse-api-engineer
+      - name: Configurar RAE com OpenCode gratuito
         run: |
           mkdir -p "$HOME/.reverse-api"
           cat > "$HOME/.reverse-api/config.json" <<'JSON'
           {
-            "sdk": "claude",
+            "sdk": "opencode",
             "agent_provider": "auto",
+            "opencode_provider": "opencode",
+            "opencode_model": "big-pickle",
+            "opencode_auto_start": true,
             "output_language": "python",
             "output_dir": "${{ github.workspace }}/artifacts/reverse-api-engineer"
           }
@@ -68,15 +69,13 @@ jobs:
           esac
       - name: Executar Reverse API Engineer
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TARGET_URL: ${{ steps.target.outputs.url }}
           BASE_GOAL: ${{ steps.target.outputs.goal }}
           EXTRA_GOAL: ${{ inputs.extra_goal }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then echo '::error::Configure o secret ANTHROPIC_API_KEY nas configurações do repositório.'; exit 1; fi
           PROMPT="$BASE_GOAL"
           if [ -n "$EXTRA_GOAL" ]; then PROMPT="$PROMPT Objetivo adicional: $EXTRA_GOAL"; fi
-          reverse-api-engineer agent --prompt "$PROMPT" --url "$TARGET_URL" --headless --json | tee "$RUNNER_TEMP/rae-result.json"
+          reverse-api-engineer agent --prompt "$PROMPT" --url "$TARGET_URL" --headless --json --no-interactive | tee "$RUNNER_TEMP/rae-result.json"
           python - <<'PY'
           import json, os, sys
           p=os.path.join(os.environ['RUNNER_TEMP'], 'rae-result.json')
