@@ -1,3 +1,11 @@
+## Expansão Banrisul — 10/12/2026
+
+- A consulta oficial **Vendas Imóveis — Andamento** apresenta 126 documentos em três páginas. A navegação pública cobre editais com códigos de 2021, 2022, 2023, 2024, 2025 e 2026.
+- Cada item aponta para aviso individual; os avisos podem disponibilizar o PDF do edital. Foi validado manualmente o edital 0013028/2022: contém imóvel individualizado em Igrejinha/RS, endereço, matrícula, valores de primeira e segunda praça e datas. O edital documenta oferta, mas não informa por si só o resultado final.
+- Criado `historico/coletar_banrisul_editais.py` para percorrer as três páginas públicas, baixar avisos e PDFs e gerar inventário separado `historico/banrisul_editais_imoveis.csv`. O inventário fica separado da base principal até que os imóveis e resultados sejam individualizados e validados; não classificar edital como arrematação.
+- O workflow `Consolidar histórico de leilões encerrados` foi atualizado para executar o coletor sem bloquear a consolidação principal. Execução iniciada em 10/12/2026 (run ID 48647390535); aguardar conclusão e auditar o CSV gerado.
+- Fonte oficial: `https://www.banrisul.com.br/bob/site/data/licitacoes/bmxz00bt_AndamentoVendasImoveis_pag1.html` (126 documentos; páginas 1–3).
+
 ## Auditoria pós-consolidação — 10/12/2026 às 19:18 UTC
 
 A execução mais recente do workflow **Consolidar histórico de leilões encerrados** (run #45) terminou com sucesso e gravou a atualização no branch `main`.
