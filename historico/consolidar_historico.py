@@ -59,9 +59,18 @@ def key_for(row):
     # (código + matrícula + leilão + data), sem fundir matrículas distintas.
     source_id = str(row.get("ID_Registro", "")).strip()
     if (
-        str(row.get("Site_Origem", "")).strip().casefold() == "banco do brasil"
-        and source_id.startswith("bb_ric624_")
+        (
+            str(row.get("Site_Origem", "")).strip().casefold() == "banco do brasil"
+            and source_id.startswith("bb_ric624_")
+        )
+        or (
+            str(row.get("Site_Origem", "")).strip().casefold() == "buscai leilões"
+            and source_id.startswith("buscai_")
+        )
     ):
+        # Preserva IDs de origem quando o provedor não publica código de imóvel
+        # nem URL individual. Sem isso, toda a amostra BuscAI colapsa para a
+        # mesma chave (mesma página geral de catálogo).
         return source_id
 
     parts = [
