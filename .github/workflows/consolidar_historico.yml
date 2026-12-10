@@ -6,6 +6,7 @@ on:
     paths:
       - "historico/consolidar_historico.py"
       - "historico/coletar_bb_ric624.py"
+      - "historico/coletar_banrisul_editais.py"
       - "historico/base_leiloes_encerrados_complementar.csv"
       - "historico/base_leiloes_encerrados.csv"
       - "coleta/base_consolidada_com_caixa.csv"
@@ -39,7 +40,10 @@ jobs:
         run: python historico/coletar_bb_ric624.py
       - name: Registrar indisponibilidade temporária da fonte BB sem interromper outras fontes
         if: steps.coleta_bb.outcome == 'failure'
-        run: echo "A fonte da Câmara/BB não respondeu nesta execução; mantendo os 75 registros BB já integrados e seguindo com a consolidação das demais fontes."
+        run: echo "A fonte da Câmara/BB não respondeu nesta execução; mantendo os registros BB já integrados e seguindo com a consolidação das demais fontes."
+      - name: Inventariar editais públicos imobiliários do Banrisul
+        continue-on-error: true
+        run: python historico/coletar_banrisul_editais.py
       - name: Consolidar registros vencidos e resultados comprovados
         run: python historico/consolidar_historico.py
       - name: Gravar base histórica atualizada
