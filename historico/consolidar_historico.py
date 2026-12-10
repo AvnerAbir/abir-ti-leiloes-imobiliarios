@@ -162,7 +162,7 @@ def main():
     # Alguns atos oficiais estaduais identificam o ano do certame no código
     # (ex.: 002/2024), mas não informam a data da sessão no extrato publicado.
     # Preservar esses registros com Data_Encerramento vazia, sem inventar dia.
-    auction_year = combined["Codigo_Leilao"].astype(str).str.extract(r"(20\d{2}), expand=False)
+    auction_year = combined["Codigo_Leilao"].astype(str).str.extract(r"(20\d{2})", expand=False)
     official_undated = (
         combined["Site_Origem"].astype(str).str.strip().eq("Fazenda do Estado de São Paulo")
         & parsed.isna()
