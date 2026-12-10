@@ -1,3 +1,20 @@
+## Auditoria pós-consolidação — 10/12/2026 às 19:18 UTC
+
+A execução mais recente do workflow **Consolidar histórico de leilões encerrados** (run #45) terminou com sucesso e gravou a atualização no branch `main`.
+
+- Arquivo principal: `historico/base_leiloes_encerrados.csv` — **836 registros, 24 colunas, 0 IDs duplicados**.
+- Distribuição por data efetivamente preenchida: 2021 = 41; 2022 = 47; 2023 = 5; 2024 = 2; 2025 = 8; 2026 = 725; sem data = 8.
+- Os 8 registros sem data exata são de certames de 2024 identificados por código/documento; manter o ano do certame separado da data da sessão.
+- Situações na base: 69 arrematados; 12 encerrados sem arrematação confirmada; 10 praças encerradas com resultado não confirmado; 9 encerrados sem arrematação/desertos; 11 resultados não verificados em registros complementares; 725 registros derivados de datas vencidas, ainda com resultado não verificado.
+- Origens na base: Banco do Brasil (75); SPU/VendasGov (5); BuscAI Leilões (10); Fazenda do Estado de São Paulo (10); Banrisul (11); Portal Zuk (461); Lance no Leilão (246); Mega Leilões (16); Portal Seu Imóvel BB (2).
+- O coletor BB reportou 78 registros importados na execução, enquanto o CSV final lista 75 registros com origem Banco do Brasil. Essa diferença de 3 registros precisa de reconciliação por ID antes de declarar a importação integral.
+- O workflow registrou 725 anúncios com datas vencidas derivados da base ativa de 27.171 registros. **Esses 725 não são resultados históricos comprovados nem arrematações**; devem permanecer claramente marcados como resultado não verificado.
+- O workflow #45 concluiu as etapas de coleta BB, consolidação e gravação. A atualização do CSV foi commitada no GitHub. Não foram publicados artifacts de auditoria nessa execução.
+
+**Conclusão atualizada:** a consolidação técnica foi executada e a base de 836 linhas está gravada no GitHub, mas a cobertura nacional de resultados históricos 2021–2025 continua parcial. A concentração de 725 linhas em 2026 decorre de anúncios vencidos derivados da base ativa. A etapa seguinte é ampliar a coleta retrospectiva comprovada, priorizando Caixa, BB, Santander, Itaú, Bradesco, Banrisul, Sicoob e Sicredi, e reconciliar os 3 registros BB divergentes. Não apresentar a base como histórico nacional completo.
+
+---
+
 # ABIR TI — Plano de execução da base histórica de leilões (2021–2026)
 
 **Status em 09/12/2026:** planejamento operacional registrado. A coleta histórica individualizada ainda NÃO foi concluída. A base atual de encerrados não deve ser apresentada como histórico nacional completo.
