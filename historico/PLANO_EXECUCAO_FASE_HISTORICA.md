@@ -124,3 +124,12 @@ A fase só será considerada concluída quando:
 - A cobertura BB recuperada até aqui é parcial: este documento não cobre 2024–2025 e não representa os 7 mil imóveis agregados anunciados pelo BB desde 2021.
 
 **Próximas ações:** (1) confirmar a nova contagem após a correção de chave; (2) implementar a extração retrospectiva CAIXA a partir do Resultado das Licitações (consulta pública por UF/modalidade/ano, com arquivos de resultado); (3) obter fontes individualizadas para 2024–2025 e demais portais; (4) auditar duplicidades e links antes de considerar a fase concluída.
+
+## Limitações técnicas identificadas — 10/12/2026 12:40 UTC
+
+- CAIXA: a navegação automatizada para a página institucional retornou HTTP 403 (Azion); o domínio de vendas retornou desafio Radware. A consulta oficial de resultados está documentada por UF/modalidade/ano, mas não foi possível obter seu formulário/API em acesso automatizado neste ambiente. Não contornar os bloqueios.
+- Banco do Brasil: Seu Imóvel BB respondeu HTTP 403 (Cloudflare) na investigação automatizada; consulta ao Diário Oficial também foi bloqueada neste ambiente. O conjunto oficial RIC 624/2023 já integrado permanece uma fonte independente e válida para parte de 2021–2023.
+- Leilão Aqui: a página pública de resultados apresenta amostra dos 30 dias anteriores e informa que filtros por período exigem conta. Não automatizar área autenticada; buscar feed/exportação pública ou autorização.
+- As investigações Reverse API Engineer da CAIXA e BB terminaram com falha de execução do agente, não com prova de inexistência dos dados. Os artefatos registram bloqueios de acesso e pesquisa parcial; não devem ser tratados como coletores prontos.
+
+**Decisão operacional:** não gastar novas execuções repetindo tentativas contra os mesmos bloqueios. Priorizar fontes públicas acessíveis, PDFs/atas de leiloeiros e documentos oficiais já indexados; registrar as lacunas quando não houver fonte individualizada disponível.
