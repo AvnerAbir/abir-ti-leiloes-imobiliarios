@@ -36,6 +36,16 @@ jobs:
           - { target: zuk, url: "https://www.portalzuk.com.br/" }
           - { target: lance_no_leilao, url: "https://www.lancenoleilao.com.br/" }
           - { target: mega_leiloes, url: "https://www.megaleiloes.com.br/imoveis" }
+          - { target: emgea, url: "https://www.emgeaimoveis.com.br/" }
+          - { target: pgfn_comprei, url: "https://comprei.pgfn.gov.br/" }
+          - { target: vendasgov_uniao, url: "https://imoveis.economia.gov.br/" }
+          - { target: superbid, url: "https://exchange.superbid.net/h/imoveis" }
+          - { target: d1lance, url: "https://www.d1lance.com.br/" }
+          - { target: biasi, url: "https://www.biasileiloes.com.br/" }
+          - { target: freitas, url: "https://www.freitasleiloeiro.com.br/" }
+          - { target: brb, url: "https://feiraobrb.com.br/" }
+          - { target: banco_nordeste, url: "https://d001inv05.bnb.gov.br/acesso-a-informacao/licitacoes-e-contratos/bens-a-venda" }
+          - { target: sicoob, url: "https://leilaosicoob.com.br/busca" }
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
