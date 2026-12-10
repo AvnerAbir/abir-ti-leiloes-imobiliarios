@@ -10,19 +10,19 @@ on:
       - "coleta/base_consolidada_com_caixa.csv"
       - ".github/workflows/consolidar_historico.yml"
   schedule:
-    - cron: "35 5 * * *"
+    - cron: "0 */6 * * *"
 
 permissions:
   contents: write
 
 concurrency:
   group: consolidacao-historico-leiloes
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   consolidar:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 350
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v4
