@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "atualizado_em": "2026-12-09",
+  "atualizado_em": "2026-12-10",
   "periodo_alvo": [
     "2021",
     "2022",
@@ -130,50 +130,56 @@
     {
       "id": "leilao_aqui",
       "nome": "Leilão Aqui — resultados",
-      "url": null,
+      "url": "https://leilaoaqui.com.br/resultados",
       "tipo": "portal_de_leiloes",
-      "situacao": "localizar_url_oficial_e_validar_historico",
-      "periodo": "Histórico 2021–2026 não confirmado"
+      "situacao": "url_oficial_identificada_historico_a_validar",
+      "periodo": "Histórico 2021–2026 não confirmado",
+      "nota": "Página de resultados indicada para pesquisa; confirmar filtros por ano, volume individualizado, links e evidência do resultado antes de importar."
     },
     {
       "id": "busca_leiloes",
       "nome": "Busca Leilões — encerrados",
-      "url": null,
+      "url": "https://buscaileiloes.com.br/encerrados?ver=todos",
       "tipo": "agregador",
-      "situacao": "localizar_url_oficial_e_validar_historico",
-      "periodo": "Histórico 2021–2026 não confirmado"
+      "situacao": "catalogo_encerrados_publico_identificado_historico_a_validar",
+      "periodo": "Histórico 2021–2026 não confirmado",
+      "nota": "Página pública Encerrados. A listagem declara que o encerramento das praças não confirma o resultado; não classificar como arrematado sem evidência. Cobertura histórica 2021–2025 ainda não confirmada."
     },
     {
       "id": "capta",
       "nome": "Capta Leilões",
-      "url": null,
+      "url": "https://captaleiloes.com.br/",
       "tipo": "agregador",
-      "situacao": "localizar_url_oficial_e_validar_historico",
-      "periodo": "Histórico 2021–2026 não confirmado"
+      "situacao": "url_oficial_identificada_historico_a_validar",
+      "periodo": "Histórico 2021–2026 não confirmado",
+      "nota": "Validar catálogo, paginação, período histórico e termos antes de coletar."
     },
     {
       "id": "bidhero",
       "nome": "BidHero",
-      "url": null,
+      "url": "https://www.bidhero.com.br/busca?auctionTypes=Extrajudicial",
       "tipo": "agregador",
-      "situacao": "localizar_url_oficial_e_validar_historico",
-      "periodo": "Histórico 2021–2026 não confirmado"
+      "situacao": "url_oficial_identificada_historico_a_validar",
+      "periodo": "Histórico 2021–2026 não confirmado",
+      "nota": "Validar catálogo extrajudicial, datas, histórico e evidência de resultado antes de importar."
     },
     {
       "id": "imoveis_leilao",
       "nome": "Imóveis e Leilão",
-      "url": null,
+      "url": "https://imoveiseleilao.com.br/busca",
       "tipo": "agregador",
-      "situacao": "localizar_url_oficial_e_validar_historico",
-      "periodo": "Histórico 2021–2026 não confirmado"
+      "situacao": "url_oficial_identificada_historico_a_validar",
+      "periodo": "Histórico 2021–2026 não confirmado",
+      "nota": "Validar filtros de encerrados, período 2021–2026 e links de origem."
     },
     {
       "id": "eu_leilao",
       "nome": "EU Leilão",
-      "url": null,
+      "url": "https://euleilao.com.br/leiloes/imoveis",
       "tipo": "portal_de_leiloes",
-      "situacao": "localizar_url_oficial_e_validar_historico",
-      "periodo": "Histórico 2021–2026 não confirmado"
+      "situacao": "url_oficial_identificada_historico_a_validar",
+      "periodo": "Histórico 2021–2026 não confirmado",
+      "nota": "Validar catálogo, histórico, paginação e resultado por evento."
     },
     {
       "id": "pestana",
@@ -198,6 +204,15 @@
       "tipo": "portal_bancario",
       "situacao": "mapear_canal_oficial_e_historico",
       "periodo": "Histórico 2021–2026 não confirmado"
+    },
+    {
+      "id": "martelo_batido_dados_abertos",
+      "nome": "Martelo Batido — dados abertos agregados",
+      "url": "https://martelobatido.com.br/dados",
+      "tipo": "dataset_agregado",
+      "situacao": "dataset_publico_cc_by_4_0_identificado_nao_individualizado",
+      "periodo": "Séries anuais 2014–2025; arquivo CSV descrito com 2.123 linhas agregadas por Brasil/UF/cidade/banco/tipo/ano.",
+      "nota": "Usar somente para indicadores agregados e checagem de cobertura. Não contém uma linha por imóvel e não deve ser importado como fichas individuais. Atribuir crédito conforme licença CC BY 4.0."
     }
   ]
 }
