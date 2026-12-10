@@ -173,11 +173,10 @@ def main():
     combined = combined.loc[valid_period].copy()
     combined.to_csv(BASE_HISTORICA, index=False, sep=";", encoding="utf-8-sig")
 
-    report_year = parsed.loc[valid_period].dt.year.copy()
-    report_year.loc[official_undated.loc[valid_period]] = pd.to_numeric(
-        auction_year.loc[valid_period].loc[official_undated.loc[valid_period]],
-        errors="coerce",
-    )
+    report_year = parsed.loc[valid_period].dt.year.astype("Int64")
+    undated_mask = official_undated.loc[valid_period]
+    if undated_mask.any():
+        report_year.loc[undated_mask] = auction_year.loc[valid_period].loc[undated_mask].astype("Int64")
     years = report_year.value_counts().sort_index()
     print(f"Histórico anterior preservado: {len(old):,}")
     print(f"Registros da base complementar integrados: {len(complementary):,}")
