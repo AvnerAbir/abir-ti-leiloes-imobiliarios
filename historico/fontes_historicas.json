@@ -9,7 +9,7 @@
     "2025",
     "2026"
   ],
-  "observacao": "Cadastro de fontes para coleta de registros individualizados. A presença nesta lista não significa que os dados já foram importados. Resultado só é considerado confirmado quando a fonte individual ou documento primário o comprova. Fontes bancárias oficiais Caixa e BB foram priorizadas em 10/12/2026; presença e cobertura individualizada ainda dependem de coleta. A coleta da Hasta foi pausada por solicitação em 10/12/2026; a investigação das demais fontes foi configurada separadamente.",
+  "observacao": "Cadastro de fontes para coleta de registros individualizados. A presença nesta lista não significa que os dados já foram importados. Resultado só é considerado confirmado quando a fonte individual ou documento primário o comprova. Fontes bancárias oficiais Caixa e BB foram priorizadas em 10/12/2026; presença e cobertura individualizada ainda dependem de coleta. A coleta da Hasta foi pausada por solicitação em 10/12/2026; a investigação das demais fontes foi configurada separadamente. Prioridade operacional revisada em 10/12/2026: concentrar expansão em canais oficiais de bancos e cooperativas financeiras com ativos retomados/BNDU e leilões (CAIXA, BB, Santander, Itaú, Bradesco, Banrisul, Sicoob, Sicredi); depois BRB, Inter e Safra. A existência de catálogo atual não prova disponibilidade de histórico 2021–2025.",
   "fontes": [
     {
       "id": "hasta_vendidos",
@@ -107,27 +107,27 @@
     },
     {
       "id": "brb",
-      "nome": "BRB — Feirão BRB",
+      "nome": "BRB — Feirão BRB / imóveis",
       "url": "https://feiraobrb.com.br/",
       "tipo": "portal_bancario",
-      "situacao": "validar_acesso_e_historico",
-      "periodo": "Histórico de 5 anos não confirmado"
+      "situacao": "canal_oficial_a_validar_historico_2021_2025",
+      "periodo": "Histórico de cinco anos ainda não confirmado."
     },
     {
       "id": "inter",
-      "nome": "Banco Inter",
+      "nome": "Banco Inter — ativos imobiliários",
       "url": "https://www.bancointer.com.br/",
       "tipo": "portal_bancario",
-      "situacao": "mapear_canal_oficial_e_historico",
-      "periodo": "Histórico de 5 anos não confirmado"
+      "situacao": "mapear_canal_oficial_e_parceiros_historico_2021_2025",
+      "periodo": "Histórico de cinco anos ainda não confirmado."
     },
     {
       "id": "safra",
-      "nome": "Banco Safra",
-      "url": null,
+      "nome": "Banco Safra — ativos imobiliários",
+      "url": "https://www.safra.com.br/",
       "tipo": "portal_bancario",
-      "situacao": "mapear_canal_oficial",
-      "periodo": "Histórico de 5 anos não confirmado"
+      "situacao": "mapear_canal_oficial_e_parceiros_historico_2021_2025",
+      "periodo": "Histórico de cinco anos ainda não confirmado."
     },
     {
       "id": "leilao_aqui",
@@ -193,21 +193,21 @@
     },
     {
       "id": "banco_inter",
-      "nome": "Banco Inter — imóveis",
+      "nome": "Banco Inter — imóveis / bens retomados",
       "url": "https://www.bancointer.com.br/",
       "tipo": "portal_bancario",
-      "situacao": "fonte_secundaria_a_pesquisar",
-      "periodo": "Histórico 2021–2026 não confirmado",
-      "nota": "Mapear leiloeiros parceiros e histórico público individual; não usar como resultado sem documento/registro."
+      "situacao": "mapear_canal_oficial_e_parceiros_historico_2021_2025",
+      "periodo": "Histórico de cinco anos ainda não confirmado.",
+      "nota": "Investigar canais de venda de ativos e leiloeiros contratados; exigir documento ou ficha pública individual."
     },
     {
       "id": "banco_safra",
-      "nome": "Banco Safra — imóveis",
-      "url": null,
+      "nome": "Banco Safra — imóveis / bens retomados",
+      "url": "https://www.safra.com.br/",
       "tipo": "portal_bancario",
-      "situacao": "fonte_secundaria_a_pesquisar",
-      "periodo": "Histórico 2021–2026 não confirmado",
-      "nota": "Mapear canal oficial de venda de imóveis e histórico público individual."
+      "situacao": "mapear_canal_oficial_e_parceiros_historico_2021_2025",
+      "periodo": "Histórico de cinco anos ainda não confirmado.",
+      "nota": "Investigar canais de venda de ativos e leiloeiros contratados; exigir documento ou ficha pública individual."
     },
     {
       "id": "martelo_batido_dados_abertos",
@@ -220,30 +220,30 @@
     },
     {
       "id": "bradesco",
-      "nome": "Bradesco — Leilões de Imóveis",
+      "nome": "Bradesco — Vitrine de Imóveis e Veículos em Leilão",
       "url": "https://banco.bradesco/html/classic/produtos-servicos/leiloes/index.shtm",
-      "tipo": "portal_bancario",
-      "situacao": "fonte_oficial_a_validar_historico_2021_2025",
-      "periodo": "Histórico individual ainda não confirmado",
-      "nota": "Localizar editais, leiloeiros parceiros, atas e resultados de eventos encerrados. Classificar venda somente com ata ou resultado explícito."
+      "tipo": "portal_bancario_oficial_leiloes",
+      "situacao": "canal_oficial_confirmado_historico_2021_2025_a_extrair",
+      "periodo": "Catálogo atual oficial; histórico individual 2021–2025 ainda não confirmado.",
+      "nota": "A página oficial reúne ofertas e encaminha ao leiloeiro responsável. Coletar catálogo e editais/atas dos parceiros; mapear códigos de imóveis, datas, município/UF e resultado. Não presumir resultado pelo desaparecimento do lote."
     },
     {
       "id": "santander",
-      "nome": "Santander — Imóveis / leilões",
-      "url": "https://www.santander.com.br/",
-      "tipo": "portal_bancario",
-      "situacao": "fonte_oficial_a_validar_historico_2021_2025",
-      "periodo": "Histórico individual ainda não confirmado",
-      "nota": "Mapear portal de venda e parceiros, buscando resultados e atas de leilões entre 2021 e 2025."
+      "nome": "Santander Imóveis — carteira imobiliária / SHI",
+      "url": "https://www.santanderimoveis.com.br/",
+      "tipo": "portal_bancario_oficial_ativos_retomados",
+      "situacao": "canal_oficial_confirmado_historico_2021_2025_a_extrair",
+      "periodo": "Catálogo atual com fichas individualizadas; histórico 2021–2025 ainda não confirmado.",
+      "nota": "A SHI é subsidiária do Santander responsável pela carteira imobiliária, incluindo ativos retomados de operações de crédito inadimplentes. O portal tem fichas /details/{id}, leiloeiro parceiro, valor inicial, avaliação e, em alguns casos, condições de crédito imobiliário. Prioridade alta: mapear IDs, paginação e anúncios encerrados; buscar resultados em atas dos leiloeiros. Fonte institucional sobre a SHI: https://www.santanderimoveis.com.br/sobre-nos"
     },
     {
       "id": "itau",
-      "nome": "Itaú — Imóveis / leilões",
-      "url": "https://www.itau.com.br/",
-      "tipo": "portal_bancario",
-      "situacao": "fonte_oficial_a_validar_historico_2021_2025",
-      "periodo": "Histórico individual ainda não confirmado",
-      "nota": "Mapear portal de venda e parceiros, buscando resultados e atas de leilões entre 2021 e 2025."
+      "nome": "Itaú — Imóveis Itaú",
+      "url": "https://www.itau.com.br/imoveis-itau?leilao=true",
+      "tipo": "portal_bancario_oficial_ativos_retomados",
+      "situacao": "canal_oficial_confirmado_historico_2021_2025_a_extrair",
+      "periodo": "Catálogo atual oficial com código individual de imóvel; histórico 2021–2025 ainda não confirmado.",
+      "nota": "Portal oficial apresenta imóveis em leilão e outras modalidades, com códigos individuais, município/UF, áreas e link para leiloeiro. Prioridade alta: coletar IDs e fichas, mapear paginação e recuperar editais/atas para os anos 2021–2025. Não inferir arrematação sem resultado."
     },
     {
       "id": "bb_ric624_2023",
@@ -261,6 +261,33 @@
       "situacao": "integrado_parcial_10_registros_oficiais_2024_2025",
       "periodo": "Amostra oficial de 10 imóveis; duas fichas com data da sessão confirmada em 2025 e oito registros de 2024 sem data exata de sessão localizada.",
       "nota": "Foram integrados 10 imóveis identificados em atos oficiais e na planilha SGGD/TCE Desertas e Fracassadas 2024: 1 arrematado por R$ 4.115.000,00 e 9 declarados desertos. Dois registros possuem data da sessão confirmada em 2025; oito registros do ano de 2024 estão sem data exata da sessão. Três lotes suspensos por liminar foram excluídos, assim como um SGI 43.361 com status conflitante entre dois processos distintos. Quando a data da sessão pública não foi localizada, Data_Encerramento ficou vazia; não usar data de homologação como data do leilão. Referências individuais estão em Link_Resultado."
+    },
+    {
+      "id": "banrisul",
+      "nome": "Banrisul — Bens à Venda / Imóveis",
+      "url": "https://www.banrisul.com.br/bob/site/link/tipos-venda-bens.html",
+      "tipo": "portal_bancario_oficial_leiloes_e_venda_direta",
+      "situacao": "canal_oficial_confirmado_catalogo_e_editais_historico_a_extrair",
+      "periodo": "Página de bens à venda lançada em 28/04/2026; página oficial de andamento apresenta editais e licitações. Histórico individual 2021–2025 ainda precisa ser levantado.",
+      "nota": "O banco oferece imóveis por editais, leilões e venda direta; a página de regras permite financiamento de até 90% do valor do imóvel, sujeito a condições. O andamento de vendas publica número de licitação, modalidade e descrição, com paginação. Prioridade alta: coletar editais/atas e resultados históricos."
+    },
+    {
+      "id": "sicoob",
+      "nome": "Sicoob — Editais publicados / imóveis BNDU",
+      "url": "https://www.sicoob.com.br/documents/d/relacaocooperados/editais_publicados_sicoob",
+      "tipo": "cooperativa_financeira_portal_oficial_leiloes",
+      "situacao": "canal_oficial_confirmado_catalogo_e_parceiros_historico_a_extrair",
+      "periodo": "Editais públicos atuais; histórico 2021–2025 ainda não confirmado.",
+      "nota": "Página institucional publica calendário de leilões de imóveis e links de leiloeiros, incluindo portal específico leilaosicoob.com.br. Investigar cooperativas singulares separadamente, pois os ativos podem ser locais e não centralizados."
+    },
+    {
+      "id": "sicredi",
+      "nome": "Sicredi — vendas e leilões de bens",
+      "url": "https://www.sicredi.com.br/",
+      "tipo": "cooperativa_financeira_portal_oficial_bens",
+      "situacao": "canais_cooperativas_confirmados_historico_a_mapear",
+      "periodo": "Há páginas de cooperativas com imóveis, terrenos e ativos à venda; cobertura histórica nacional 2021–2025 não confirmada.",
+      "nota": "As ofertas são publicadas por cooperativas regionais, não necessariamente em um portal central. Mapear por cooperativa/UF e seguir anúncios para edital e leiloeiro; tratar cada cooperativa como fonte própria."
     }
   ]
 }
