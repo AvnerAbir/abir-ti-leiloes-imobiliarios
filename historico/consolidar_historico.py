@@ -157,12 +157,28 @@ def main():
     parsed = combined["Data_Encerramento"].map(parse_date)
     start = pd.Timestamp(year=2021, month=1, day=1)
     end = today
-    valid_period = parsed.notna() & (parsed >= start) & (parsed <= end)
+    dated_in_period = parsed.notna() & (parsed >= start) & (parsed <= end)
+
+    # Alguns atos oficiais estaduais identificam o ano do certame no código
+    # (ex.: 002/2024), mas não informam a data da sessão no extrato publicado.
+    # Preservar esses registros com Data_Encerramento vazia, sem inventar dia.
+    auction_year = combined["Codigo_Leilao"].astype(str).str.extract(r"(20\\d{2})", expand=False)
+    official_undated = (
+        combined["Site_Origem"].astype(str).str.strip().eq("Fazenda do Estado de São Paulo")
+        & parsed.isna()
+        & auction_year.isin([str(year) for year in range(2021, today.year + 1)])
+    )
+    valid_period = dated_in_period | official_undated
     outside = int((~valid_period).sum())
     combined = combined.loc[valid_period].copy()
     combined.to_csv(BASE_HISTORICA, index=False, sep=";", encoding="utf-8-sig")
 
-    years = parsed.loc[valid_period].dt.year.value_counts().sort_index()
+    report_year = parsed.loc[valid_period].dt.year.copy()
+    report_year.loc[official_undated.loc[valid_period]] = pd.to_numeric(
+        auction_year.loc[valid_period].loc[official_undated.loc[valid_period]],
+        errors="coerce",
+    )
+    years = report_year.value_counts().sort_index()
     print(f"Histórico anterior preservado: {len(old):,}")
     print(f"Registros da base complementar integrados: {len(complementary):,}")
     print(f"Registros derivados (resultado não verificado): {len(derived):,}")
