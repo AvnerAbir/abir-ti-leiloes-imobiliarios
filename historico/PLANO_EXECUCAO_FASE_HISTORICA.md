@@ -117,8 +117,9 @@ A fase só será considerada concluída quando:
 - O documento do BB informa 200 imóveis ofertados em 82 leilões oficiais e 185 vendas no período de 2019 até 29/03/2023.
 - O coletor `historico/coletar_bb_ric624.py` foi criado e executado com sucesso no GitHub Actions.
 - Na primeira execução, o PDF teve 198 linhas tabulares identificadas; 78 registros estavam no intervalo 2021–2023 e 75 foram mantidos no CSV complementar após deduplicação por identificador de origem.
-- A consolidação inicial reteve 72 registros BB (60 arrematados e 12 encerrados sem arrematação confirmada), mas a auditoria encontrou três colisões na chave genérica: um código bancário/um leilão aparece associado a matrículas diferentes. Foi corrigida a chave do consolidado para preservar os identificadores compostos BB (código + matrícula + leilão + data). A próxima execução deve validar o total após essa correção.
-- Base publicada na primeira execução: 797 registros; 2021 = 35, 2022 = 35, 2023 = 2, 2024 = 0, 2025 = 0 e 2026 = 725. O histórico de 2026 continua sendo apenas “resultado não verificado” derivado de datas vencidas.
+- A primeira consolidação reteve 72 registros BB (60 arrematados e 12 encerrados sem arrematação confirmada). A auditoria identificou colisões na chave genérica, pois o BB lista várias matrículas sob o mesmo código bancário/leilão. A chave foi corrigida para preservar o identificador composto de origem (código + matrícula + leilão + data).
+- A execução seguinte foi concluída com sucesso e confirmou **75 registros BB únicos**: 63 arrematados e 12 encerrados sem arrematação confirmada. Foram preservados os 75 identificadores compostos do CSV complementar.
+- Base publicada após a correção: **800 registros**; 2021 = 38, 2022 = 35, 2023 = 2, 2024 = 0, 2025 = 0 e 2026 = 725. Os 725 registros de 2026 continuam sendo apenas “resultado não verificado” derivados de datas vencidas.
 - O coletor BB não fornece URL individual de anúncio; mantém a URL do documento oficial como evidência e registra o identificador bancário, matrícula, leilão, data, lance mínimo, arremate e leiloeiro.
 - A cobertura BB recuperada até aqui é parcial: este documento não cobre 2024–2025 e não representa os 7 mil imóveis agregados anunciados pelo BB desde 2021.
 
