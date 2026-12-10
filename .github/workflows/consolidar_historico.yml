@@ -22,7 +22,7 @@ concurrency:
 jobs:
   consolidar:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 90
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v4
