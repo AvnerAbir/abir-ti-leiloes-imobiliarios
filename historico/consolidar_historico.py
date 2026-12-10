@@ -32,9 +32,9 @@ def parse_date(value):
     value = "" if pd.isna(value) else str(value).strip()
     if not value:
         return pd.NaT
-    if re.match(r"^\\d{4}-\\d{2}-\\d{2}", value):
+    if re.match(r"^\d{4}-\d{2}-\d{2}", value):
         return pd.to_datetime(value[:10], format="%Y-%m-%d", errors="coerce")
-    match = re.search(r"(\\d{1,2}/\\d{1,2}/\\d{2,4})", value)
+    match = re.search(r"(\d{1,2}/\d{1,2}/\d{2,4})", value)
     if match:
         return pd.to_datetime(match.group(1), dayfirst=True, errors="coerce")
     return pd.to_datetime(value, dayfirst=True, errors="coerce")
