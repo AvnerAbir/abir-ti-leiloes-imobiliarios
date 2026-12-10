@@ -46,6 +46,8 @@ jobs:
           - { target: brb, url: "https://feiraobrb.com.br/" }
           - { target: banco_nordeste, url: "https://d001inv05.bnb.gov.br/acesso-a-informacao/licitacoes-e-contratos/bens-a-venda" }
           - { target: sicoob, url: "https://leilaosicoob.com.br/busca" }
+          - { target: terracap_df_2025, url: "https://www.sinj.df.gov.br/sinj/Diario/ef3ab8c8-5212-31fc-b743-b13f0c3b12e6/DODF%2520051%252017-03-2025%2520INTEGRA.pdf" }
+          - { target: terracap_df_2025_edital_05, url: "https://www.sinj.df.gov.br/sinj/Diario/f592dcfe-5a23-329a-aee3-d3ba3bf54171/DODF%20153%2015-08-2025%20INTEGRA.pdf" }
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
