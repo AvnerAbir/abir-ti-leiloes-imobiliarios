@@ -8,7 +8,6 @@ arrematação quando aparece explicitamente no cartão de vendidos.
 from __future__ import annotations
 import re
 import time
-import random
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 import requests
@@ -30,6 +29,12 @@ COLS = [
 SESSION = requests.Session()
 SESSION.headers.update(HEADERS)
 
+# Dez intervalos cíclicos, alternados a cada requisição HTTP.
+# Mantém o mínimo histórico de 20 segundos entre consultas.
+INTERVALOS_CONSULTA = (20, 22, 24, 26, 28, 30, 32, 34, 36, 38)
+PAUSAS_POR_LOTE = (30, 45, 60, 90)
+CONTADOR_CONSULTAS = 0
+
 class PageNotFoundError(Exception):
     pass
 
@@ -39,9 +44,15 @@ class AccessBlockedError(Exception):
 def get(url):
     """Acesso público com pausas variáveis e retentativas; nunca contorna bloqueios."""
     last_error = None
+    global CONTADOR_CONSULTAS
     for attempt in range(3):
         try:
+            if CONTADOR_CONSULTAS:
+                delay = INTERVALOS_CONSULTA[(CONTADOR_CONSULTAS - 1) % len(INTERVALOS_CONSULTA)]
+                print(f"Pausa programada antes da consulta {CONTADOR_CONSULTAS + 1}: {delay}s")
+                time.sleep(delay)
             response = SESSION.get(url, timeout=(12, 30))
+            CONTADOR_CONSULTAS += 1
             if response.status_code == 404:
                 raise PageNotFoundError(f"Página não encontrada (404): {url}")
             if response.status_code in (403, 429):
@@ -60,8 +71,8 @@ def get(url):
             last_error = exc
             if attempt == 2:
                 break
-            delay = random.uniform(2.0, 5.0) * (attempt + 1)
-            print(f"Falha temporária ({attempt + 1}/5) em {url}: {exc}. Nova tentativa em {delay:.1f}s.")
+            delay = 5 * (attempt + 1)
+            print(f"Falha temporária ({attempt + 1}/3) em {url}: {exc}. Nova tentativa em {delay}s.")
             time.sleep(delay)
     raise RuntimeError(f"Não foi possível acessar {url} após 3 tentativas: {last_error}")
 
@@ -124,7 +135,6 @@ def main():
             cards[href] = card
         if page % 10 == 0:
             print(f"Páginas lidas: {page}/{total_pages}; fichas únicas: {len(cards)}")
-        time.sleep(random.uniform(0.15, 0.35))
 
     if not cards:
         raise RuntimeError("Nenhuma ficha de imóvel arrematado foi identificada no catálogo Hasta.")
@@ -220,10 +230,13 @@ def main():
                 outside_period += 1
         else:
             missing_date += 1
-        if n % 100 == 0:
+        if n % 30 == 0:
             total = persist(rows)
-            print(f"Fichas detalhadas: {n}/{len(cards)}; registros válidos nesta coleta: {len(rows)}; total preservado: {total}")
-        time.sleep(random.uniform(0.15, 0.35))
+            rows = []
+            lote = (n // 30) - 1
+            pausa_lote = PAUSAS_POR_LOTE[lote % len(PAUSAS_POR_LOTE)]
+            print(f"Fichas detalhadas: {n}/{len(cards)}; total preservado: {total}. Pausa de lote: {pausa_lote}s.")
+            time.sleep(pausa_lote)
 
     total = persist(rows)
     print(f"Fichas no catálogo: {len(cards)}")
