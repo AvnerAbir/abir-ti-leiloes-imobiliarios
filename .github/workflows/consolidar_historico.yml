@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: consolidacao-historico-leiloes
+  group: consolidacao-historico-sem-hasta
   cancel-in-progress: false
 
 jobs:
