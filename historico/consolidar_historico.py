@@ -54,6 +54,16 @@ def read_csv(path):
 
 
 def key_for(row):
+    # O BB informa várias matrículas sob o mesmo código bancário e leilão.
+    # Para o coletor RIC 624/2023, preserve o identificador composto de origem
+    # (código + matrícula + leilão + data), sem fundir matrículas distintas.
+    source_id = str(row.get("ID_Registro", "")).strip()
+    if (
+        str(row.get("Site_Origem", "")).strip().casefold() == "banco do brasil"
+        and source_id.startswith("bb_ric624_")
+    ):
+        return source_id
+
     parts = [
         str(row.get("Site_Origem", "")).strip().casefold(),
         str(row.get("Codigo_Imovel", "")).strip(),
