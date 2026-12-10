@@ -6,7 +6,9 @@ ficha Hasta e URL do leiloeiro quando disponível. O valor só é tratado como
 arrematação quando aparece explicitamente no cartão de vendidos.
 """
 from __future__ import annotations
+import os
 import re
+import subprocess
 import time
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -35,6 +37,7 @@ SESSION.headers.update(HEADERS)
 INTERVALOS_CONSULTA = (5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5)
 PAUSAS_POR_LOTE = (30, 45, 60, 90)
 CONTADOR_CONSULTAS = 0
+CHECKPOINT_EVERY = 120  # publica o CSV a cada 120 fichas detalhadas
 
 class PageNotFoundError(Exception):
     pass
@@ -110,6 +113,24 @@ def persist(rows):
     new.to_csv(OUT, index=False, sep=";", encoding="utf-8-sig")
     return len(new)
 
+def publish_progress():
+    """Publica checkpoint no GitHub Actions para sobreviver ao fim do runner."""
+    if os.getenv("GITHUB_ACTIONS") != "true" or not OUT.exists():
+        return
+    relative = OUT.relative_to(ROOT).as_posix()
+    subprocess.run(["git", "add", relative], cwd=ROOT, check=True)
+    changed = subprocess.run(
+        ["git", "diff", "--cached", "--quiet"], cwd=ROOT
+    ).returncode != 0
+    if not changed:
+        return
+    subprocess.run(["git", "config", "user.name", "github-actions[bot]"], cwd=ROOT, check=True)
+    subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], cwd=ROOT, check=True)
+    subprocess.run(["git", "commit", "-m", "Checkpoint da coleta histórica Hasta"], cwd=ROOT, check=True)
+    subprocess.run(["git", "pull", "--rebase", "origin", "main"], cwd=ROOT, check=True)
+    subprocess.run(["git", "push", "origin", "HEAD:main"], cwd=ROOT, check=True)
+    print("Checkpoint publicado no GitHub; a próxima execução poderá continuar sem refazer as fichas concluídas.")
+
 def main():
     today = pd.Timestamp.now().strftime("%d/%m/%Y")
     first = get(BASE)
@@ -168,6 +189,7 @@ def main():
             continue
         except AccessBlockedError:
             persist(rows)
+            publish_progress()
             raise
         except RuntimeError as exc:
             consecutive_errors += 1
@@ -237,9 +259,12 @@ def main():
             lote = (n // 30) - 1
             pausa_lote = PAUSAS_POR_LOTE[lote % len(PAUSAS_POR_LOTE)]
             print(f"Fichas detalhadas: {n}/{len(cards)}; total preservado: {total}. Pausa de lote: {pausa_lote}s.")
+            if n % CHECKPOINT_EVERY == 0:
+                publish_progress()
             time.sleep(pausa_lote)
 
     total = persist(rows)
+    publish_progress()
     print(f"Fichas no catálogo: {len(cards)}")
     print(f"Fichas indisponíveis (404): {not_found}")
     print(f"Fichas sem data de praça identificável: {missing_date}")
