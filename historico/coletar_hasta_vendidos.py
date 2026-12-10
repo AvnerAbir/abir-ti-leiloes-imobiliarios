@@ -139,8 +139,8 @@ def main():
             print(f"Aviso: não foi possível ler base anterior para deduplicação: {exc}")
     before = len(cards)
     cards = {u: card for u, card in cards.items()
-             if (re.search(r"/imovel/(\\d+)", u) is None
-                 or re.search(r"/imovel/(\\d+)", u).group(1) not in existing_codes)}
+             if (re.search(r"/imovel/(\d+)", u) is None
+                 or re.search(r"/imovel/(\d+)", u).group(1) not in existing_codes)}
     print(f"Fichas já coletadas ignoradas: {before - len(cards)}; novas para detalhar: {len(cards)}")
     rows = []
     consecutive_errors = 0
