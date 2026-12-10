@@ -212,9 +212,27 @@ def main():
             neighborhood = locline.group(1).strip()
             city = locline.group(2).strip()
             uf = locline.group(3)
-        dates = re.findall(r"(?:1º|1ª|1o|1a|2º|2ª|2o|2a)\s*(?:leilão|praça)[^0-9]{0,35}(\d{2}/\d{2}/\d{4})", text, re.I)
-        dates += re.findall(r"(?:leilão|praça)[^0-9]{0,35}(\d{2}/\d{2}/\d{4})", text, re.I)
-        event_date = dates[-1] if dates else ""
+        # Não usar a última data encontrada: a ficha pode listar 1ª e 2ª praça,
+        # e a última data não significa que foi a data efetiva da arrematação.
+        explicit_sale = re.findall(
+            r"(?:arrematad[oa]\s+em|data\s+(?:da\s+)?(?:arremata[cç][aã]o|arremate|venda))"
+            r"[^0-9]{0,40}(\d{2}/\d{2}/\d{4})",
+            text, re.I
+        )
+        explicit_event = re.findall(
+            r"(?:data\s+(?:do\s+)?(?:leil[aã]o|encerramento)|"
+            r"(?:1º|1ª|1o|1a|2º|2ª|2o|2a)\s*(?:leil[aã]o|pra[cç]a)|"
+            r"(?:leil[aã]o|pra[cç]a))[^0-9]{0,40}(\d{2}/\d{2}/\d{4})",
+            text, re.I
+        )
+        unique_sale_dates = list(dict.fromkeys(explicit_sale))
+        unique_event_dates = list(dict.fromkeys(explicit_event))
+        if len(unique_sale_dates) == 1:
+            event_date = unique_sale_dates[0]
+        elif not unique_sale_dates and len(unique_event_dates) == 1:
+            event_date = unique_event_dates[0]
+        else:
+            event_date = ""
         auctioneer = ""
         mm = re.search(r"Leiloeiro\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][^|]{2,70}?)(?:\s+(?:Visão geral|Custos|Localização|Documentos)|$)", text)
         if mm:
