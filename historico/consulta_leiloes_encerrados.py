@@ -230,7 +230,21 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
     if not df.empty:
         datas = pd.to_datetime(df["Data_Encerramento"], dayfirst=True, errors="coerce")
         df["_data_filtro"] = datas
-        df = df[(df["_data_filtro"] >= inicio_periodo) & (df["_data_filtro"] <= hoje)].copy()
+        df["_ano_filtro"] = datas.dt.year.astype("Int64")
+
+        # Alguns registros oficiais da Fazenda de SP têm o ano do certame
+        # no código do edital, mas não publicam a data exata da sessão.
+        # Preserva o ano documental sem inventar uma data.
+        fonte_sp = df["Site_Origem"].astype(str).str.strip().eq("Fazenda do Estado de São Paulo")
+        ano_codigo = pd.to_numeric(
+            df["Codigo_Leilao"].astype(str).str.extract(r"(20\\d{2})", expand=False),
+            errors="coerce"
+        ).astype("Int64")
+        sem_data_sp = fonte_sp & datas.isna() & ano_codigo.between(2021, hoje.year)
+        df.loc[sem_data_sp, "_ano_filtro"] = ano_codigo.loc[sem_data_sp]
+
+        com_data_no_periodo = datas.between(inicio_periodo, hoje)
+        df = df.loc[com_data_no_periodo | sem_data_sp].copy()
 
     if df.empty:
         st.info("Ainda não há registros históricos confirmados nem anúncios com datas de praça vencidas na base ativa. Nenhum resultado foi inventado.")
@@ -250,7 +264,7 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
         st.subheader("Filtros — histórico")
         uf = st.selectbox("Estado (UF)", _opcoes(df, "Estado"), key="hist_uf")
         base_mun = df if uf == "Todos" else df[df["Estado"] == uf]
-        anos_com_dados = {str(d.year) for d in pd.to_datetime(df["Data_Encerramento"], dayfirst=True, errors="coerce").dropna()}
+        anos_com_dados = {str(int(a)) for a in df["_ano_filtro"].dropna().unique()}
         anos_disponiveis = [str(a) for a in range(2026, 2020, -1)]
         anos_disponiveis += sorted(anos_com_dados - set(anos_disponiveis), reverse=True)
         ano = st.selectbox("Ano do encerramento", ["Todos"] + anos_disponiveis, key="hist_ano")
@@ -263,7 +277,7 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
 
     filtrado = df.copy()
     if ano != "Todos":
-        filtrado = filtrado[pd.to_datetime(filtrado["Data_Encerramento"], dayfirst=True, errors="coerce").dt.year.astype("Int64").astype(str) == ano]
+        filtrado = filtrado[filtrado["_ano_filtro"].astype("Int64").astype(str) == ano]
     for coluna, valor in [("Estado", uf), ("Municipio", municipio), ("Site_Origem", portal), ("Modalidade", modalidade), ("Resultado", resultado_filtro)]:
         if valor != "Todos":
             filtrado = filtrado[filtrado[coluna].astype(str) == valor]
