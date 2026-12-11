@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "atualizado_em": "2026-12-10",
+  "atualizado_em": "2026-12-11",
   "periodo_alvo": [
     "2021",
     "2022",
@@ -9,7 +9,7 @@
     "2025",
     "2026"
   ],
-  "observacao": "Cadastro de fontes para coleta de registros individualizados. A presença nesta lista não significa que os dados já foram importados. Resultado só é considerado confirmado quando a fonte individual ou documento primário o comprova. Fontes bancárias oficiais Caixa e BB foram priorizadas em 10/12/2026; presença e cobertura individualizada ainda dependem de coleta. A coleta da Hasta foi pausada por solicitação em 10/12/2026; a investigação das demais fontes foi configurada separadamente. Prioridade operacional revisada em 10/12/2026: concentrar expansão em canais oficiais de bancos e cooperativas financeiras com ativos retomados/BNDU e leilões (CAIXA, BB, Santander, Itaú, Bradesco, Banrisul, Sicoob, Sicredi); depois BRB, Inter e Safra. A existência de catálogo atual não prova disponibilidade de histórico 2021–2025.",
+  "observacao": "Cadastro de fontes para coleta de registros individualizados. A presença nesta lista não significa que os dados já foram importados. Resultado só é considerado confirmado quando a fonte individual ou documento primário o comprova. Fontes bancárias oficiais Caixa e BB foram priorizadas em 10/12/2026; presença e cobertura individualizada ainda dependem de coleta. A coleta da Hasta foi pausada por solicitação em 10/12/2026; a investigação das demais fontes foi configurada separadamente. Prioridade operacional revisada em 10/12/2026: concentrar expansão em canais oficiais de bancos e cooperativas financeiras com ativos retomados/BNDU e leilões (CAIXA, BB, Santander, Itaú, Bradesco, Banrisul, Sicoob, Sicredi); depois BRB, Inter e Safra. A existência de catálogo atual não prova disponibilidade de histórico 2021–2025. Em 11/12/2026 foram acrescentados pontos de entrada oficiais verificáveis para resultados CAIXA, fluxo Pregão Banrisul, histórico BRB e EMGEA, além de um catálogo público Sicoob. Essas referências são fontes candidatas, não significam que seus registros já tenham sido extraídos ou integrados.",
   "fontes": [
     {
       "id": "hasta_vendidos",
@@ -103,7 +103,9 @@
       "tipo": "portal_bancario_oficial_resultados",
       "situacao": "resultado_publico_identificado_acesso_automatizado_bloqueado_403",
       "periodo": "Documentação oficial informa resultados homologados desde maio/2019; cobre a janela 2021–2025 em princípio, sujeito à disponibilidade por UF/modalidade/ano.",
-      "nota": "Portal oficial orienta consultar Resultado das Licitações por UF, modalidade e ano, e baixar edital e arquivo de resultado. O arquivo de resultado distingue Valor Venda (lance mínimo) e Valor Oferta (valor vendido). Coletar PDFs/arquivos e extrair por imóvel; respeitar os arquivos públicos e não acessar área autenticada Meus Resultados. Verificação Reverse API Engineer em 10/12/2026: a página principal da CAIXA respondeu HTTP 403/Azion; o portal venda-imoveis respondeu com desafio Radware. Não contornar bloqueios. Resultados oficiais continuam documentados como consultáveis por UF/modalidade/ano, e devem ser obtidos por acesso público autorizado ou por arquivos/atas de leiloeiros parceiros."
+      "nota": "Portal oficial orienta consultar Resultado das Licitações por UF, modalidade e ano, e baixar edital e arquivo de resultado. O arquivo de resultado distingue Valor Venda (lance mínimo) e Valor Oferta (valor vendido). Coletar PDFs/arquivos e extrair por imóvel; respeitar os arquivos públicos e não acessar área autenticada Meus Resultados. Verificação Reverse API Engineer em 10/12/2026: a página principal da CAIXA respondeu HTTP 403/Azion; o portal venda-imoveis respondeu com desafio Radware. Não contornar bloqueios. Resultados oficiais continuam documentados como consultáveis por UF/modalidade/ano, e devem ser obtidos por acesso público autorizado ou por arquivos/atas de leiloeiros parceiros.",
+      "url_resultados": "https://venda-imoveis.caixa.gov.br/sistema/resultado-licitacoes.asp?sltTipoBusca=resultados",
+      "evidencia_publica": "Portal oficial permite selecionar UF, modalidade e ano e baixar resultado completo da licitação; edital CAIXA descreve ata por imóvel e homologação."
     },
     {
       "id": "brb",
@@ -111,7 +113,9 @@
       "url": "https://feiraobrb.com.br/",
       "tipo": "portal_bancario",
       "situacao": "canal_oficial_a_validar_historico_2021_2025",
-      "periodo": "Histórico de cinco anos ainda não confirmado."
+      "periodo": "Canal digital lançado em 2024; editais de 2025 identificados. Histórico anterior a 2024 e resultados individualizados ainda precisam ser levantados.",
+      "url_portal_atual": "https://novo.brb.com.br/imoveis-brb/",
+      "evidencia_publica": "BRB informa que seu Portal de Imóveis foi lançado em 12/04/2024 em parceria com Resale; edital Venda Direta 03/2025 comprova carteira de imóveis residenciais, comerciais e rurais, incluindo outros estados."
     },
     {
       "id": "inter",
@@ -269,7 +273,8 @@
       "tipo": "portal_bancario_oficial_leiloes_e_venda_direta",
       "situacao": "inventario_publico_de_editais_em_implementacao",
       "periodo": "Arquivo público de andamento com 126 documentos em 3 páginas, abrangendo editais com códigos de 2021 a 2026; coletar e extrair PDFs antes de individualizar imóveis.",
-      "nota": "A página oficial de andamento publica número do edital, modalidade, resumo do objeto e links para avisos; avisos disponibilizam PDF do edital. O PDF individual contém descrição/endereço e valores. O edital não comprova arrematação: manter resultado não verificado até obter ata/homologação ou resultado do leiloeiro. Coletor historico/coletar_banrisul_editais.py incluído no workflow para inventariar os 3 índices e baixar/extrair PDFs."
+      "nota": "A página oficial de andamento publica número do edital, modalidade, resumo do objeto e links para avisos; avisos disponibilizam PDF do edital. O PDF individual contém descrição/endereço e valores. O edital não comprova arrematação: manter resultado não verificado até obter ata/homologação ou resultado do leiloeiro. Coletor historico/coletar_banrisul_editais.py incluído no workflow para inventariar os 3 índices e baixar/extrair PDFs. A listagem oficial também aponta editais de Lei 13.303 no Pregão Banrisul, com documentos anexos em URLs individualizadas; separar esse fluxo dos editais de leiloeiros e extrair resultados/julgamentos por processo.",
+      "url_andamento": "https://www.banrisul.com.br/bob/site/data/licitacoes/bmxz00bt_AndamentoVendasImoveis_pag1.html"
     },
     {
       "id": "sicoob",
@@ -288,6 +293,24 @@
       "situacao": "canais_cooperativas_confirmados_historico_a_mapear",
       "periodo": "Há páginas de cooperativas com imóveis, terrenos e ativos à venda; cobertura histórica nacional 2021–2025 não confirmada.",
       "nota": "As ofertas são publicadas por cooperativas regionais, não necessariamente em um portal central. Mapear por cooperativa/UF e seguir anúncios para edital e leiloeiro; tratar cada cooperativa como fonte própria."
+    },
+    {
+      "id": "emgea",
+      "nome": "EMGEA — Imóveis Não de Uso / leilões e resultados no DOU",
+      "url": "https://www.emgea.gov.br/",
+      "tipo": "empresa_publica_gestora_ativos_imobiliarios",
+      "situacao": "fonte_historica_oficial_identificada_resultados_2025_e_arquivo_a_extrair",
+      "periodo": "Há evidência oficial de feirão com 226 imóveis em 87 cidades em 2025 e extrato de venda individual publicado no DOU; ofertas atuais temporariamente suspensas.",
+      "nota": "Priorizar contratos/extratos de venda publicados no Diário Oficial e documentos oficiais de leilões para individualizar imóvel, comprador/resultado, município, matrícula e valor. A página institucional informa suspensão temporária das ofertas públicas; não confundir contratos de gestão com vendas de imóveis."
+    },
+    {
+      "id": "sicoob_centrosulms",
+      "nome": "Sicoob Centro Sul MS — Bens à Venda / BNDU",
+      "url": "https://www.sicoob.com.br/web/sicoobcentrosulms/bens-a-venda/",
+      "tipo": "cooperativa_financeira_catalogo_imobiliario",
+      "situacao": "catalogo_individual_publico_identificado_historico_a_validar",
+      "periodo": "Catálogo público atual com imóveis BNDU; histórico 2021–2025 não confirmado.",
+      "nota": "Exemplo de catálogo descentralizado por cooperativa. A extração nacional exige mapear cooperativas Sicoob individualmente; usar matrícula/BNDU, endereço, valor, data de publicação e URL de ficha. Não inferir venda por desaparecimento do anúncio."
     }
   ]
 }
