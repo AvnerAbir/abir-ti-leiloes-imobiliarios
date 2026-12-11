@@ -112,10 +112,17 @@
       "nome": "BRB — Feirão BRB / imóveis",
       "url": "https://feiraobrb.com.br/",
       "tipo": "portal_bancario",
-      "situacao": "canal_oficial_a_validar_historico_2021_2025",
-      "periodo": "Canal digital lançado em 2024; editais de 2025 identificados. Histórico anterior a 2024 e resultados individualizados ainda precisam ser levantados.",
+      "situacao": "canal_oficial_com_resultados_publicos_de_venda_direta_2023_2024",
+      "periodo": "Editais de venda direta identificados em 2021, 2022, 2023 e 2025; página oficial de resultados lista vencedores semanais e resultados mensais de 2023 e 22/01/2024. Não equivale automaticamente a leilão; registrar como venda direta.",
       "url_portal_atual": "https://novo.brb.com.br/imoveis-brb/",
-      "evidencia_publica": "BRB informa que seu Portal de Imóveis foi lançado em 12/04/2024 em parceria com Resale; edital Venda Direta 03/2025 comprova carteira de imóveis residenciais, comerciais e rurais, incluindo outros estados."
+      "evidencia_publica": "A página oficial Resultado de vendas publica listas de propostas vencedoras semanais e resultados mensais (10, 11 e 12/2023), além de lista datada de 22/01/2024. Os editais de 2021, 2022, 2023 e 2025 confirmam alienação direta de imóveis residenciais, comerciais e rurais. Os resultados devem ser extraídos como venda direta, sem misturar com arrematação em leilão.",
+      "url_resultados": "https://novo.brb.com.br/imoveis-brb/resultado-de-vendas/",
+      "documentos_oficiais": [
+        "https://novo.brb.com.br/wp-content/uploads/2021/09/Edital-AlienacaoImoveisN%C3%A3odeUso-008-2021.pdf",
+        "https://novo.brb.com.br/wp-content/uploads/2022/06/Edital-AlienacaoImoveisNaodeUso-006-2022.pdf",
+        "https://novo.brb.com.br/wp-content/uploads/2023/06/edital-AlienacaoImoveisNaodeUso-06-2023.pdf",
+        "https://novo.brb.com.br/wp-content/uploads/2025/06/Edital-AlienacaoImoveisNaodeUso-06_2025.pdf"
+      ]
     },
     {
       "id": "inter",
