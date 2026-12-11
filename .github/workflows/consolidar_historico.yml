@@ -7,6 +7,7 @@ on:
       - "historico/consolidar_historico.py"
       - "historico/coletar_bb_ric624.py"
       - "historico/coletar_banrisul_editais.py"
+      - "historico/banrisul_editais_imoveis.csv"
       - "historico/base_leiloes_encerrados_complementar.csv"
       - "historico/base_leiloes_encerrados.csv"
       - "coleta/base_consolidada_com_caixa.csv"
@@ -48,11 +49,12 @@ jobs:
         run: python historico/consolidar_historico.py
       - name: Gravar base histórica atualizada
         run: |
-          if ! git diff --quiet -- historico/base_leiloes_encerrados.csv historico/base_leiloes_encerrados_complementar.csv; then
+          if ! git diff --quiet -- historico/base_leiloes_encerrados.csv historico/base_leiloes_encerrados_complementar.csv historico/banrisul_editais_imoveis.csv; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -- historico/base_leiloes_encerrados.csv
             if [ -f historico/base_leiloes_encerrados_complementar.csv ]; then git add -- historico/base_leiloes_encerrados_complementar.csv; fi
+            if [ -f historico/banrisul_editais_imoveis.csv ]; then git add -- historico/banrisul_editais_imoveis.csv; fi
             git commit -m "Atualiza base de leilões encerrados"
             # Integra commits que chegaram ao main durante a coleta longa.
             git pull --rebase origin main
