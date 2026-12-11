@@ -237,7 +237,7 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
         # Preserva o ano documental sem inventar uma data.
         fonte_sp = df["Site_Origem"].astype(str).str.strip().eq("Fazenda do Estado de São Paulo")
         ano_codigo = pd.to_numeric(
-            df["Codigo_Leilao"].astype(str).str.extract(r"(20\\d{2})", expand=False),
+            df["Codigo_Leilao"].astype(str).str.extract(r"(20\d{2})", expand=False),
             errors="coerce"
         ).astype("Int64")
         sem_data_sp = fonte_sp & datas.isna() & ano_codigo.between(2021, hoje.year)
