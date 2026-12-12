@@ -191,30 +191,30 @@ def calcular_hash_senha(senha, salt):
     ).hex()
 
 def carregar_usuarios():
-
-    # Primeiro, tenta carregar os usuários dos Secrets na nuvem.
+    # Combina contas administrativas dos Secrets com contas locais protegidas
+    # por hash. Os Secrets prevalecem em caso de nome de usuário duplicado.
+    por_usuario = {}
+    if ARQUIVO_USUARIOS.exists():
+        try:
+            with open(ARQUIVO_USUARIOS, "r", encoding="utf-8") as arquivo:
+                locais = json.load(arquivo).get("usuarios", [])
+            for cadastro in locais:
+                nome = str(cadastro.get("usuario", "")).casefold()
+                if nome:
+                    por_usuario[nome] = cadastro
+        except Exception:
+            pass
     try:
         usuarios_json = st.secrets.get("usuarios_json")
-
         if usuarios_json:
-            dados = json.loads(usuarios_json)
-            return dados.get("usuarios", [])
-
+            remotos = json.loads(usuarios_json).get("usuarios", [])
+            for cadastro in remotos:
+                nome = str(cadastro.get("usuario", "")).casefold()
+                if nome:
+                    por_usuario[nome] = cadastro
     except Exception:
         pass
-
-    # Se não houver Secrets, utiliza o arquivo local.
-    if not ARQUIVO_USUARIOS.exists():
-        return None
-
-    try:
-        with open(ARQUIVO_USUARIOS, "r", encoding="utf-8") as arquivo:
-            dados = json.load(arquivo)
-
-        return dados.get("usuarios", [])
-
-    except Exception:
-        return []
+    return list(por_usuario.values())
 
 
 def validar_login(usuario, senha):
@@ -835,6 +835,23 @@ if pesquisa.strip():
         )
 
     resultado = resultado[mascara]
+
+
+# ==========================================================
+# CONTROLE DE CONSULTAS DOS COLABORADORES
+# ==========================================================
+
+if not usuario_pode_acessar_relatorios():
+    from controle_consultas import exigir_consulta
+    exigir_consulta(
+        st.session_state.get("usuario_atual", ""),
+        {
+            "estado": estado, "municipio": municipio, "bairro": bairro,
+            "portal": portal, "tipo": tipo, "modalidade": categoria_modalidade,
+            "situacao": situacao, "pesquisa": pesquisa.strip(),
+        },
+        area="imoveis",
+    )
 
 
 # ==========================================================
