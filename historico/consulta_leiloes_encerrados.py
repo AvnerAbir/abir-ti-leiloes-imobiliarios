@@ -289,6 +289,21 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
             mascara |= filtrado[coluna].astype(str).str.casefold().str.contains(termo, regex=False, na=False)
         filtrado = filtrado[mascara]
 
+    # Colaboradores precisam confirmar cada consulta histórica; o contador
+    # é persistido e criptografado no repositório, não apenas na sessão.
+    if not permitir_exportacao:
+        from controle_consultas import exigir_consulta
+        exigir_consulta(
+            st.session_state.get("usuario_atual", ""),
+            {
+                "area": "historico", "uf": uf, "ano": ano,
+                "municipio": municipio, "portal": portal,
+                "modalidade": modalidade, "resultado": resultado_filtro,
+                "busca": busca.strip(),
+            },
+            area="historico",
+        )
+
     total = len(filtrado)
     arrematados = int(filtrado["Resultado"].astype(str).str.casefold().str.contains("arremat", na=False).sum())
     c1, c2, c3 = st.columns(3)
