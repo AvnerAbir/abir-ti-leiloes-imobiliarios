@@ -1,0 +1,25 @@
+{
+  "usuarios": [
+    {
+      "usuario": "colaborador1",
+      "perfil": "colaborador",
+      "salt": "9aca21c665d34ca4ffb3a586b763be4f",
+      "senha_hash": "e74ed5d5da0b20e9908c15352768d0be548801c7bd9d5d7c22ece52ff0a608a0",
+      "limite_consultas": 10
+    },
+    {
+      "usuario": "colaborador2",
+      "perfil": "colaborador",
+      "salt": "a8e9cfea4ce4bc5ccf1a03444a0eb9fa",
+      "senha_hash": "58e7d4cf4e76a9cf2f2838e04f16094f6da84470099b40a9fd9e78fa7d6927bf",
+      "limite_consultas": 10
+    },
+    {
+      "usuario": "colaborador3",
+      "perfil": "colaborador",
+      "salt": "bbabe9f05e86a1dc9b5d38cd2e9ee028",
+      "senha_hash": "62bb021a002bcc778583d134fb912d8241356b6fde94c64b5bcbd7e2051df380",
+      "limite_consultas": 10
+    }
+  ]
+}
