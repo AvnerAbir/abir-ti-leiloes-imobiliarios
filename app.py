@@ -354,6 +354,28 @@ def mostrar_valor(valor):
     return valor
 
 
+def renderizar_link_anuncio(link, rotulo="Abrir anúncio"):
+    """Exibe o anúncio original e, para links da Caixa, uma rota alternativa oficial."""
+    link = str(link or "").strip()
+    if not link.startswith(("http://", "https://")):
+        return
+
+    st.link_button(rotulo, link, use_container_width=True)
+
+    # A Caixa pode responder HTTP 403 em links individuais por regras do portal/CDN.
+    # Como o app não controla essa resposta externa, oferece também a busca oficial.
+    if "venda-imoveis.caixa.gov.br" in link.casefold():
+        st.caption(
+            "Se a página individual da Caixa apresentar erro 403, isso é um bloqueio "
+            "do portal externo e não significa que o imóvel foi retirado."
+        )
+        st.link_button(
+            "Abrir busca oficial de imóveis da Caixa",
+            "https://venda-imoveis.caixa.gov.br/sistema/busca-imovel.asp?hdnNumTipoVenda=0",
+            use_container_width=True
+        )
+
+
 def normalizar_texto(texto):
 
     texto = str(texto).strip().casefold()
@@ -1124,11 +1146,7 @@ else:
 
                 if link.startswith(("http://", "https://")):
 
-                    st.link_button(
-                        "Abrir anúncio",
-                        link,
-                        use_container_width=True
-                    )
+                    renderizar_link_anuncio(link, "Abrir anúncio")
 
 
 
@@ -1432,11 +1450,7 @@ else:
 
         if link.startswith(("http://", "https://")):
 
-            st.link_button(
-                "🔗 Abrir anúncio original do imóvel",
-                link,
-                use_container_width=True
-            )
+            renderizar_link_anuncio(link, "🔗 Abrir anúncio original do imóvel")
 
 
 # ==========================================================
