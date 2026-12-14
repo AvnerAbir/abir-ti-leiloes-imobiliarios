@@ -1005,6 +1005,29 @@ if limite_atual is not None:
         limite=limite_atual,
     )
 
+# Registra uma pesquisa por combinação de filtros, uma única vez por sessão.
+_parametros_auditoria = {
+    "estado": estado, "municipio": municipio, "bairro": bairro,
+    "portal": portal, "tipo": tipo, "modalidade": categoria_modalidade,
+    "situacao": situacao, "termo": pesquisa.strip(),
+}
+_fingerprint_auditoria = hashlib.sha256(
+    json.dumps(_parametros_auditoria, ensure_ascii=False, sort_keys=True).encode("utf-8")
+).hexdigest()
+_pesquisas_auditadas = st.session_state.setdefault("abir_auditoria_pesquisas", set())
+if _fingerprint_auditoria not in _pesquisas_auditadas:
+    try:
+        from auditoria.auditoria import registrar_evento
+        registrar_evento(
+            st.session_state.get("usuario_atual", ""),
+            st.session_state.get("perfil_atual", ""),
+            "consulta_confirmada",
+            _parametros_auditoria,
+        )
+        _pesquisas_auditadas.add(_fingerprint_auditoria)
+    except Exception as exc:
+        st.warning(f"Pesquisa realizada, mas não foi possível gravar a auditoria: {exc}")
+
 
 # ==========================================================
 # RESULTADOS
