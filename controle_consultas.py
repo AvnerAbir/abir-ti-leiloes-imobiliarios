@@ -177,14 +177,14 @@ def exigir_consulta(usuario: str, parametros: dict, area: str = "imoveis", limit
         return
 
     st.warning(f"Esta consulta consumirá 1 crédito. Você utilizou **{usado} de {limite}**. A renovação é individual, a cada 24 horas.")
-    if usado >= LIMITE_CONSULTAS:
-        st.error("Limite de {limite} consultas atingido. Os créditos serão renovados automaticamente após 24 horas do início do seu ciclo.")
+    if usado >= limite:
+        st.error(f"Limite de {limite} consultas atingido. Os créditos serão renovados automaticamente após 24 horas do início do seu ciclo.")
         st.stop()
     if st.button("Confirmar consulta", type="primary", key=f"confirmar_consulta_{area}_{usuario}"):
         try:
             sucesso, total = registrar_consulta(usuario, limite=limite)
             if not sucesso:
-                st.error("Limite de 10 consultas atingido.")
+                st.error(f"Limite de {limite} consultas atingido.")
                 st.stop()
             st.session_state[chave] = fingerprint
             st.success(f"Consulta autorizada. Uso: {total}/{limite}.")
