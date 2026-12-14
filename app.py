@@ -566,6 +566,17 @@ for coluna in colunas_necessarias:
         df[coluna] = ""
 
 
+# Registros sem classificação recebida e sem código individual não devem
+# aparecer como "válidos" nem desaparecer dos indicadores de qualidade.
+classificacao_vazia = df["Classificacao"].astype(str).str.strip().eq("")
+codigo_vazio = df["Codigo_Imovel"].astype(str).str.strip().eq("")
+link_invalido = ~df["Link"].astype(str).str.strip().str.startswith(
+    ("http://", "https://")
+)
+df.loc[classificacao_vazia | codigo_vazio, "Classificacao"] = "Parcial"
+df.loc[link_invalido, "Classificacao"] = "Erro"
+
+
 df["Classificacao_Exibicao"] = (
     df["Classificacao"].apply(classificar_registro)
 )
