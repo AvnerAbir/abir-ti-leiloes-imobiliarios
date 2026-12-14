@@ -169,7 +169,7 @@ def _mostrar_fontes_historicas(pasta_app):
             if periodo:
                 st.caption(periodo)
 
-def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
+def mostrar_consulta_historica(pasta_app, permitir_exportacao=True, limite_consultas=10):
     st.markdown("""
     <div class="abir-header">
       <div class="abir-logo">ABIR TI</div>
@@ -302,6 +302,7 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True):
                 "busca": busca.strip(),
             },
             area="historico",
+            limite=limite_consultas,
         )
 
     total = len(filtrado)
