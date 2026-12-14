@@ -406,11 +406,40 @@ def normalizar_texto(texto):
     )
 
 
+def _identidade_atual():
+    return (
+        normalizar_texto(st.session_state.get("usuario_atual", "")),
+        normalizar_texto(st.session_state.get("perfil_atual", "")),
+    )
+
+
+def usuario_e_admin():
+    usuario, perfil = _identidade_atual()
+    return usuario in {"admin", "administrador"} or perfil in {"admin", "administrador", "administrativo"}
+
+
+def usuario_e_vanessa():
+    usuario, perfil = _identidade_atual()
+    return "vanessa" in usuario or "vanessa" in perfil
+
+
+def usuario_e_tassiana():
+    usuario, perfil = _identidade_atual()
+    return "tassiana" in usuario or "tassiana" in perfil
+
+
+def limite_consultas_usuario():
+    """Admin e Dra. Vanessa são ilimitados; Dra. Tassiana tem 30; demais 10."""
+    if usuario_e_admin() or usuario_e_vanessa():
+        return None
+    if usuario_e_tassiana():
+        return 30
+    return 10
+
+
 def usuario_pode_acessar_relatorios():
-    """Colaboradores podem consultar dados, mas não acessar/exportar relatórios."""
-    perfil = normalizar_texto(st.session_state.get("perfil_atual", ""))
-    usuario = normalizar_texto(st.session_state.get("usuario_atual", ""))
-    return perfil != "colaborador" and not usuario.startswith("colaborador")
+    """Somente o administrador e a Dra. Vanessa podem gerar/exportar relatórios."""
+    return usuario_e_admin() or usuario_e_vanessa()
 
 
 def classificar_registro(valor):
@@ -482,7 +511,11 @@ with st.sidebar:
 
 if modo_consulta == "Leilões encerrados — últimos 5 anos":
     from historico.consulta_leiloes_encerrados import mostrar_consulta_historica
-    mostrar_consulta_historica(PASTA, permitir_exportacao=usuario_pode_acessar_relatorios())
+    mostrar_consulta_historica(
+        PASTA,
+        permitir_exportacao=usuario_pode_acessar_relatorios(),
+        limite_consultas=limite_consultas_usuario(),
+    )
     st.stop()
 
 # A base de oportunidades atuais só é carregada quando essa área é escolhida.
@@ -893,7 +926,8 @@ if pesquisa.strip():
 # CONTROLE DE CONSULTAS DOS COLABORADORES
 # ==========================================================
 
-if not usuario_pode_acessar_relatorios():
+limite_atual = limite_consultas_usuario()
+if limite_atual is not None:
     from controle_consultas import exigir_consulta
     exigir_consulta(
         st.session_state.get("usuario_atual", ""),
@@ -903,6 +937,7 @@ if not usuario_pode_acessar_relatorios():
             "situacao": situacao, "pesquisa": pesquisa.strip(),
         },
         area="imoveis",
+        limite=limite_atual,
     )
 
 
