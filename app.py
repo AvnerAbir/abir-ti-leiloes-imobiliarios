@@ -360,7 +360,7 @@ def mostrar_valor(valor):
 
 
 def link_individual_do_registro(registro):
-    """Mantém compatibilidade com o app e delega a resolução segura por fonte."""
+    """Nunca usa o catálogo genérico do Bradesco como anúncio; delega por fonte."""
     return _resolver_link_individual(registro)
 
 
