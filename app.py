@@ -1179,7 +1179,7 @@ else:
                     mostrar_valor(registro["Valor_Avaliacao"])
                 )
 
-                link = str(registro["Link"]).strip()
+                link = link_individual_do_registro(registro)
 
                 if link.startswith(("http://", "https://")):
 
@@ -1483,7 +1483,7 @@ else:
                 f"{mostrar_valor(registro['Link_Relacao_Leilao'])}"
             )
 
-        link = str(registro["Link"]).strip()
+        link = link_individual_do_registro(registro)
 
         if link.startswith(("http://", "https://")):
 
