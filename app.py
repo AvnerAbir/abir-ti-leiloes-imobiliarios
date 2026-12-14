@@ -430,6 +430,9 @@ def usuario_e_tassiana():
 
 def limite_consultas_usuario():
     """Admin e Dra. Vanessa são ilimitados; Dra. Tassiana tem 30; demais 10."""
+    _, perfil = _identidade_atual()
+    if MODO_TESTE_SEM_LOGIN and perfil == "acesso temporario":
+        return None
     if usuario_e_admin() or usuario_e_vanessa():
         return None
     if usuario_e_tassiana():
@@ -439,6 +442,9 @@ def limite_consultas_usuario():
 
 def usuario_pode_acessar_relatorios():
     """Somente o administrador e a Dra. Vanessa podem gerar/exportar relatórios."""
+    _, perfil = _identidade_atual()
+    if MODO_TESTE_SEM_LOGIN and perfil == "acesso temporario":
+        return True
     return usuario_e_admin() or usuario_e_vanessa()
 
 
