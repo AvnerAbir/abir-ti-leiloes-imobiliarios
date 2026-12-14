@@ -1232,6 +1232,9 @@ else:
             use_container_width=True
         )
 
+    eventos_imoveis_pagina = []
+    vistos_sessao = st.session_state.setdefault("abir_auditoria_imoveis_exibidos", set())
+
     for indice_resultado, registro in resultados_pagina.iterrows():
 
         identificador = _id_imovel_abir(registro)
@@ -1299,25 +1302,28 @@ else:
 
                 if link.startswith(("http://", "https://")):
                     renderizar_link_anuncio(link, "Abrir anúncio", link_alternativo_do_registro(registro))
-                    vistos = st.session_state.setdefault("abir_auditoria_imoveis_exibidos", set())
-                    if identificador not in vistos:
-                        try:
-                            from auditoria.auditoria import registrar_evento
-                            registrar_evento(
-                                st.session_state.get("usuario_atual", ""),
-                                st.session_state.get("perfil_atual", ""),
-                                "imovel_exibido",
-                                {
-                                    "codigo_imovel": mostrar_valor(registro.get("Codigo_Imovel", "")),
-                                    "portal": mostrar_valor(registro.get("Site_Origem", "")),
-                                    "municipio": mostrar_valor(registro.get("Municipio", "")),
-                                    "uf": mostrar_valor(registro.get("Estado", "")),
-                                },
-                            )
-                            vistos.add(identificador)
-                        except Exception as exc:
-                            st.warning(f"Não foi possível registrar a visualização deste imóvel: {exc}")
-
+                    if identificador not in vistos_sessao:
+                        eventos_imoveis_pagina.append({
+                            "evento": "imovel_exibido",
+                            "detalhes": {
+                                "codigo_imovel": mostrar_valor(registro.get("Codigo_Imovel", "")),
+                                "portal": mostrar_valor(registro.get("Site_Origem", "")),
+                                "municipio": mostrar_valor(registro.get("Municipio", "")),
+                                "uf": mostrar_valor(registro.get("Estado", "")),
+                            },
+                        })
+                        vistos_sessao.add(identificador)
+    
+    if eventos_imoveis_pagina:
+        try:
+            from auditoria.auditoria import registrar_eventos
+            registrar_eventos(
+                st.session_state.get("usuario_atual", ""),
+                st.session_state.get("perfil_atual", ""),
+                eventos_imoveis_pagina,
+            )
+        except Exception as exc:
+            st.warning(f"Imóveis exibidos, mas não foi possível gravar a auditoria desta página: {exc}")
 
 
     # Seleção e geração de relatórios são exclusivas dos perfis autorizados.
