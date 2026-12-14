@@ -237,9 +237,17 @@ def validar_login(usuario, senha):
 
         if usuario.casefold() == usuario_cadastrado.casefold():
 
+            # Sobrescritas ficam em arquivo criptografado no GitHub; quando
+            # existentes, prevalecem sobre o hash inicial dos Secrets.
+            from seguranca.senhas_contas import obter_sobrescrita
+            sobrescrita = obter_sobrescrita(usuario_cadastrado)
+            if sobrescrita:
+                salt = sobrescrita.get("salt", "")
+                hash_armazenado = sobrescrita.get("senha_hash", "")
+
             hash_digitado = calcular_hash_senha(senha, salt)
 
-            if hmac.compare_digest(hash_digitado, hash_armazenado):
+            if salt and hash_armazenado and hmac.compare_digest(hash_digitado, hash_armazenado):
                 return True, cadastro.get("perfil", "usuario"), usuario_cadastrado
 
     return False, None, None
@@ -495,6 +503,41 @@ def numero_formatado(valor):
 # ==========================================================
 
 verificar_acesso()
+
+# Troca de senha da conta administrativa — o novo segredo nunca é exibido.
+if usuario_e_admin():
+    with st.sidebar.expander("🔐 Segurança — alterar senha"):
+        st.caption("Altere a senha da sua própria conta administrativa. A nova senha será armazenada criptografada.")
+        with st.form("form_alterar_senha_admin"):
+            senha_atual_admin = st.text_input("Senha atual", type="password")
+            nova_senha_admin = st.text_input("Nova senha", type="password")
+            confirmar_senha_admin = st.text_input("Confirmar nova senha", type="password")
+            salvar_senha_admin = st.form_submit_button("Salvar nova senha", use_container_width=True)
+        if salvar_senha_admin:
+            usuario_logado = str(st.session_state.get("usuario_atual", "")).strip()
+            ok_atual, perfil_atual, _ = validar_login(usuario_logado, senha_atual_admin)
+            if not ok_atual or not usuario_e_admin():
+                st.error("A senha atual não confere.")
+            elif len(nova_senha_admin) < 12:
+                st.error("Use uma senha com pelo menos 12 caracteres.")
+            elif nova_senha_admin != confirmar_senha_admin:
+                st.error("A confirmação da nova senha não confere.")
+            elif nova_senha_admin == senha_atual_admin:
+                st.error("A nova senha precisa ser diferente da atual.")
+            else:
+                try:
+                    import secrets
+                    from seguranca.senhas_contas import salvar_sobrescrita
+                    novo_salt = secrets.token_hex(16)
+                    novo_hash = calcular_hash_senha(nova_senha_admin, novo_salt)
+                    salvar_sobrescrita(usuario_logado, novo_salt, novo_hash)
+                    st.success("Senha administrativa alterada. Use a nova senha no próximo acesso.")
+                    st.session_state.pop("autenticado", None)
+                    st.session_state.pop("usuario_atual", None)
+                    st.session_state.pop("perfil_atual", None)
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Não foi possível alterar a senha: {exc}")
 
 # O modo de consulta precisa ser definido antes de qualquer referência
 # a ele. A área histórica também não deve carregar a base ativa.
