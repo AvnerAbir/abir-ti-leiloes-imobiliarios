@@ -365,11 +365,18 @@ def link_individual_do_registro(registro):
     )
     for campo in campos_prioritarios:
         valor = str(registro.get(campo, "") or "").strip()
-        if valor.startswith(("http://", "https://")):
+        if not valor.startswith(("http://", "https://")):
+            continue
+        generico_bradesco = eh_bradesco and "vitrinebradesco.com.br" in valor.casefold() and (
+            "/auctions?" in valor.casefold()
+            or valor.casefold().rstrip("/").endswith("/auctions")
+            or valor.casefold().rstrip("/").endswith("vitrinebradesco.com.br")
+        )
+        if not generico_bradesco:
             return valor
 
     slug = str(registro.get("slug", registro.get("Slug", "")) or "").strip()
-    if eh_bradesco and slug:
+    if eh_bradesco and slug.casefold() not in ("", "nan", "none"):
         return "https://vitrinebradesco.com.br/auctions/" + slug.lstrip("/")
 
     link = str(registro.get("Link", "") or "").strip()
