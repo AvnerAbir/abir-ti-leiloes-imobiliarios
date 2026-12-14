@@ -2,7 +2,7 @@ name: Testes e verificações ABIR TI
 
 on:
   push:
-    branches: [main]
+    branches: [main, correcoes-homologacao-dez-2026]
     paths:
       - "app.py"
       - "controle_consultas.py"
