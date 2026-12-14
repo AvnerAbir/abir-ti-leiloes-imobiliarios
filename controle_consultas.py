@@ -138,15 +138,15 @@ def obter_consultas(usuario: str) -> int:
     raise RuntimeError("Não foi possível atualizar o ciclo de consultas por conflito simultâneo. Tente novamente.")
 
 
-def registrar_consulta(usuario: str) -> tuple[bool, int]:
-    """Consome uma consulta; cada colaborador recebe 10 créditos por ciclo de 24 horas."""
+def registrar_consulta(usuario: str, limite: int = LIMITE_CONSULTAS) -> tuple[bool, int]:
+    """Consome uma consulta conforme o limite individual em ciclo de 24 horas."""
     token, cipher, owner, repo, branch = _config()
     chave_usuario = usuario.casefold()
     for _ in range(6):
         dados, sha = _ler(token, cipher, owner, repo, branch)
         agora = _agora_utc()
         atual, _ = _uso_e_normalizar_ciclo(dados, chave_usuario, agora)
-        if atual >= LIMITE_CONSULTAS:
+        if atual >= limite:
             return False, atual
         if not dados["ciclos"].get(chave_usuario):
             dados["ciclos"][chave_usuario] = agora.isoformat()
@@ -155,9 +155,9 @@ def registrar_consulta(usuario: str) -> tuple[bool, int]:
             return True, atual + 1
     raise RuntimeError("Não foi possível reservar a consulta por conflito simultâneo. Tente novamente.")
 
-def exigir_consulta(usuario: str, parametros: dict, area: str = "imoveis") -> None:
+def exigir_consulta(usuario: str, parametros: dict, area: str = "imoveis", limite: int = LIMITE_CONSULTAS) -> None:
     """Exige confirmação e consome uma consulta por envio, não por rerun do Streamlit."""
-    if not usuario or not usuario.casefold().startswith("colaborador"):
+    if not usuario:
         return
     fingerprint = hashlib.sha256(
         json.dumps(parametros, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
@@ -170,24 +170,24 @@ def exigir_consulta(usuario: str, parametros: dict, area: str = "imoveis") -> No
         st.stop()
 
     if st.session_state.get(chave) == fingerprint:
-        st.info(f"Consultas utilizadas: **{usado}/{LIMITE_CONSULTAS}**. Esta pesquisa já foi contabilizada.")
+        st.info(f"Consultas utilizadas: **{usado}/{limite}**. Esta pesquisa já foi contabilizada.")
         if st.button("Nova consulta (consumirá 1 crédito)", key=f"nova_consulta_{area}_{usuario}"):
             st.session_state.pop(chave, None)
             st.rerun()
         return
 
-    st.warning(f"Esta consulta consumirá 1 crédito. Você utilizou **{usado} de {LIMITE_CONSULTAS}**. A renovação é individual, a cada 24 horas.")
+    st.warning(f"Esta consulta consumirá 1 crédito. Você utilizou **{usado} de {limite}**. A renovação é individual, a cada 24 horas.")
     if usado >= LIMITE_CONSULTAS:
-        st.error("Limite de 10 consultas atingido. Os créditos serão renovados automaticamente após 24 horas do início do seu ciclo.")
+        st.error("Limite de {limite} consultas atingido. Os créditos serão renovados automaticamente após 24 horas do início do seu ciclo.")
         st.stop()
     if st.button("Confirmar consulta", type="primary", key=f"confirmar_consulta_{area}_{usuario}"):
         try:
-            sucesso, total = registrar_consulta(usuario)
+            sucesso, total = registrar_consulta(usuario, limite=limite)
             if not sucesso:
                 st.error("Limite de 10 consultas atingido.")
                 st.stop()
             st.session_state[chave] = fingerprint
-            st.success(f"Consulta autorizada. Uso: {total}/{LIMITE_CONSULTAS}.")
+            st.success(f"Consulta autorizada. Uso: {total}/{limite}.")
             st.rerun()
         except Exception as exc:
             st.error(f"Não foi possível registrar a consulta. O acesso permanece bloqueado: {exc}")
