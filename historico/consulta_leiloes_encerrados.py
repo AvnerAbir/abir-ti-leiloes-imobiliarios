@@ -305,6 +305,29 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True, limite_consu
             limite=limite_consultas,
         )
 
+    _params_hist_audit = {
+        "area": "historico", "uf": uf, "ano": ano,
+        "municipio": municipio, "portal": portal,
+        "modalidade": modalidade, "resultado": resultado_filtro,
+        "termo": busca.strip(),
+    }
+    _fp_hist_audit = __import__("hashlib").sha256(
+        json.dumps(_params_hist_audit, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    _hist_audit_set = st.session_state.setdefault("abir_auditoria_pesquisas_historico", set())
+    if _fp_hist_audit not in _hist_audit_set:
+        try:
+            from auditoria.auditoria import registrar_evento
+            registrar_evento(
+                st.session_state.get("usuario_atual", ""),
+                st.session_state.get("perfil_atual", ""),
+                "consulta_confirmada",
+                _params_hist_audit,
+            )
+            _hist_audit_set.add(_fp_hist_audit)
+        except Exception as exc:
+            st.warning(f"Consulta histórica realizada, mas a auditoria não foi gravada: {exc}")
+
     total = len(filtrado)
     arrematados = int(filtrado["Resultado"].astype(str).str.casefold().str.contains("arremat", na=False).sum())
     c1, c2, c3 = st.columns(3)
@@ -326,7 +349,25 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True, limite_consu
     por_pagina = 20
     paginas = max(1, math.ceil(total / por_pagina))
     pagina = st.selectbox("Página", list(range(1, paginas + 1)), key="hist_pagina") if paginas > 1 else 1
+    eventos_hist_pagina = []
+    vistos_hist = st.session_state.setdefault("abir_auditoria_historico_exibidos", set())
     for _, reg in filtrado.sort_values("_data_filtro", ascending=False).iloc[(pagina-1)*por_pagina:pagina*por_pagina].iterrows():
+        _id_hist = _texto(reg.get("ID_Registro")) or "|".join([
+            _texto(reg.get("Site_Origem")), _texto(reg.get("Codigo_Imovel")),
+            _texto(reg.get("Codigo_Leilao")), _texto(reg.get("Link_Anuncio"))
+        ])
+        if _id_hist not in vistos_hist:
+            eventos_hist_pagina.append({
+                "evento": "imovel_exibido",
+                "detalhes": {
+                    "area": "historico",
+                    "codigo_imovel": _texto(reg.get("Codigo_Imovel")),
+                    "portal": _texto(reg.get("Site_Origem")),
+                    "municipio": _texto(reg.get("Municipio")),
+                    "uf": _texto(reg.get("Estado")),
+                },
+            })
+            vistos_hist.add(_id_hist)
         with st.container(border=True):
             esquerda, direita = st.columns([3, 1])
             with esquerda:
@@ -341,3 +382,14 @@ def mostrar_consulta_historica(pasta_app, permitir_exportacao=True, limite_consu
                     st.link_button("Abrir fonte", url, use_container_width=True)
                 else:
                     st.caption("Fonte sem link disponível")
+
+    if eventos_hist_pagina:
+        try:
+            from auditoria.auditoria import registrar_eventos
+            registrar_eventos(
+                st.session_state.get("usuario_atual", ""),
+                st.session_state.get("perfil_atual", ""),
+                eventos_hist_pagina,
+            )
+        except Exception as exc:
+            st.warning(f"Registros históricos exibidos, mas a auditoria não foi gravada: {exc}")
