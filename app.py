@@ -304,6 +304,11 @@ def verificar_acesso():
             st.session_state["autenticado"] = True
             st.session_state["perfil_atual"] = perfil
             st.session_state["usuario_atual"] = usuario_autenticado
+            try:
+                from auditoria.auditoria import registrar_evento
+                registrar_evento(usuario_autenticado, perfil, "login")
+            except Exception as exc:
+                st.warning(f"Login realizado, mas não foi possível gravar a auditoria: {exc}")
 
             st.rerun()
 
@@ -544,9 +549,12 @@ if usuario_e_admin():
 with st.sidebar:
     st.markdown("## ABIR TI")
     st.caption("Inteligência em leilões imobiliários")
+    opcoes_area = ["Imóveis disponíveis", "Leilões encerrados — últimos 5 anos"]
+    if usuario_e_admin() or usuario_e_vanessa():
+        opcoes_area.append("Auditoria de utilização")
     modo_consulta = st.radio(
         "Área de consulta",
-        ["Imóveis disponíveis", "Leilões encerrados — últimos 5 anos"],
+        opcoes_area,
         index=0,
         key="abir_modo_consulta"
     )
@@ -557,6 +565,14 @@ with st.sidebar:
             st.session_state["perfil_atual"] = None
             st.session_state["usuario_atual"] = None
             st.rerun()
+
+if modo_consulta == "Auditoria de utilização":
+    if usuario_e_admin() or usuario_e_vanessa():
+        from auditoria.auditoria import mostrar_painel_auditoria
+        mostrar_painel_auditoria()
+    else:
+        st.error("Acesso não autorizado.")
+    st.stop()
 
 if modo_consulta == "Leilões encerrados — últimos 5 anos":
     from historico.consulta_leiloes_encerrados import mostrar_consulta_historica
@@ -1259,8 +1275,25 @@ else:
                 link = link_individual_do_registro(registro)
 
                 if link.startswith(("http://", "https://")):
-
                     renderizar_link_anuncio(link, "Abrir anúncio", link_alternativo_do_registro(registro))
+                    vistos = st.session_state.setdefault("abir_auditoria_imoveis_exibidos", set())
+                    if identificador not in vistos:
+                        try:
+                            from auditoria.auditoria import registrar_evento
+                            registrar_evento(
+                                st.session_state.get("usuario_atual", ""),
+                                st.session_state.get("perfil_atual", ""),
+                                "imovel_exibido",
+                                {
+                                    "codigo_imovel": mostrar_valor(registro.get("Codigo_Imovel", "")),
+                                    "portal": mostrar_valor(registro.get("Site_Origem", "")),
+                                    "municipio": mostrar_valor(registro.get("Municipio", "")),
+                                    "uf": mostrar_valor(registro.get("Estado", "")),
+                                },
+                            )
+                            vistos.add(identificador)
+                        except Exception as exc:
+                            st.warning(f"Não foi possível registrar a visualização deste imóvel: {exc}")
 
 
 
@@ -1310,6 +1343,16 @@ else:
                         if not arquivo_docx:
                             raise RuntimeError("O gerador não retornou um arquivo Word.")
                         st.success("Relatório gerado com sucesso!")
+                        try:
+                            from auditoria.auditoria import registrar_evento
+                            registrar_evento(
+                                st.session_state.get("usuario_atual", ""),
+                                st.session_state.get("perfil_atual", ""),
+                                "relatorio_word_gerado",
+                                {"quantidade_imoveis": quantidade_selecionada},
+                            )
+                        except Exception as exc:
+                            st.warning(f"Relatório pronto, mas a auditoria não foi gravada: {exc}")
                         st.download_button(
                             "📥 Baixar relatório Word", data=arquivo_docx,
                             file_name="relatorio_inteligencia_abir.docx",
@@ -1356,6 +1399,16 @@ else:
                             raise RuntimeError("O gerador não retornou um HTML válido.")
                         st.session_state["abir_html_gerado"] = arquivo_html
                         st.session_state.pop("abir_html_link_publico", None)
+                        try:
+                            from auditoria.auditoria import registrar_evento
+                            registrar_evento(
+                                st.session_state.get("usuario_atual", ""),
+                                st.session_state.get("perfil_atual", ""),
+                                "relatorio_html_gerado",
+                                {"quantidade_imoveis": quantidade_selecionada},
+                            )
+                        except Exception as exc:
+                            st.warning(f"Relatório pronto, mas a auditoria não foi gravada: {exc}")
                         st.success("Relatório HTML gerado.")
                     except Exception as exc:
                         st.error(f"Não foi possível gerar o relatório HTML: {type(exc).__name__}: {exc}")
@@ -1392,6 +1445,16 @@ else:
                                 ),
                             )
                         st.session_state["abir_html_link_publico"] = link_publico
+                        try:
+                            from auditoria.auditoria import registrar_evento
+                            registrar_evento(
+                                st.session_state.get("usuario_atual", ""),
+                                st.session_state.get("perfil_atual", ""),
+                                "relatorio_compartilhado",
+                                {"quantidade_imoveis": quantidade_selecionada},
+                            )
+                        except Exception as exc:
+                            st.warning(f"Link criado, mas a auditoria não foi gravada: {exc}")
                         st.success("Link criado com limite de 3 aberturas. Compartilhe somente o endereço gerado.")
                     except Exception as exc:
                         st.error(f"Não foi possível publicar o relatório: {type(exc).__name__}: {exc}")
