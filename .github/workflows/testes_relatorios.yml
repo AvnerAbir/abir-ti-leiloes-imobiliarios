@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "app.py"
+      - "controle_consultas.py"
+      - "coleta/**"
       - "relatorios/**"
       - "tests/**"
       - "requirements.txt"
@@ -85,7 +87,7 @@ jobs:
           app_teste.unlink(missing_ok=True)
           PY
       - name: Compilar todos os módulos
-        run: python -m compileall -q app.py relatorios tests
+        run: python -m compileall -q app.py controle_consultas.py coleta relatorios tests
 
   validar_ipea:
     name: Diagnóstico externo Ipea e IBGE municipal (não bloqueante)
