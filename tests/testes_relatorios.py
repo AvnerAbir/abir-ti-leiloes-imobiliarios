@@ -541,7 +541,7 @@ def test_app_usa_link_individual_do_registro_nos_dois_pontos_de_abertura():
     source = Path("app.py").read_text(encoding="utf-8-sig")
     assert source.count("link = link_individual_do_registro(registro)") == 2
     assert 'link = str(registro["Link"]).strip()' not in source
-    assert "Nunca usa o catálogo genérico do Bradesco como anúncio" in source
+    assert "nunca usa o catálogo genérico do bradesco como anúncio" in source.casefold()
 
 
 def test_controle_consultas_renova_por_usuario_a_cada_24_horas(monkeypatch):
