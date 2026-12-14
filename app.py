@@ -427,7 +427,7 @@ def classificar_registro(valor):
     if valor == "erro":
         return "Erro"
 
-    return valor.title() if valor else "N\u00e3o informado"
+    return "Parcial"
 
 
 
