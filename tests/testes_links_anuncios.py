@@ -64,3 +64,4 @@ def test_other_sources_keep_their_individual_link_and_no_caixa_mirror():
     }
     assert link_individual_do_registro(registro) == registro["Link"]
     assert link_alternativo_do_registro(registro) == ""
+
