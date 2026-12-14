@@ -533,3 +533,55 @@ def test_link_compartilhado_nao_consume_acesso_se_arquivo_invalido(monkeypatch):
     assert not resultado["ok"]
     assert put.call_count == 0
     assert estado["acessos"] == 0
+
+
+
+def test_app_usa_link_individual_do_registro_nos_dois_pontos_de_abertura():
+    from pathlib import Path
+    source = Path("app.py").read_text(encoding="utf-8-sig")
+    assert source.count("link = link_individual_do_registro(registro)") == 2
+    assert 'link = str(registro["Link"]).strip()' not in source
+    assert "Nunca usa o catálogo genérico do Bradesco como anúncio" in source
+
+
+def test_controle_consultas_renova_por_usuario_a_cada_24_horas(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    import controle_consultas as controle
+
+    agora = [datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)]
+    estado = {"versao": 1, "consultas": {}, "ciclos": {}}
+    monkeypatch.setattr(controle, "_config", lambda: ("token", None, "owner", "repo", "main"))
+    monkeypatch.setattr(controle, "_agora_utc", lambda: agora[0])
+    monkeypatch.setattr(controle, "_ler", lambda *args: (__import__("copy").deepcopy(estado), "sha"))
+    def gravar(*args):
+        estado.clear()
+        estado.update(__import__("copy").deepcopy(args[5]))
+        return True
+    monkeypatch.setattr(controle, "_gravar", gravar)
+
+    for _ in range(10):
+        ok, total = controle.registrar_consulta("colaborador1")
+        assert ok
+    assert total == 10
+    assert controle.registrar_consulta("colaborador1") == (False, 10)
+
+    # Outro colaborador tem ciclo e saldo independentes.
+    assert controle.registrar_consulta("colaborador2") == (True, 1)
+    assert controle.obter_consultas("colaborador2") == 1
+
+    # Atingidas 24 horas desde o início do ciclo do colaborador 1, o saldo renova.
+    agora[0] += timedelta(hours=24)
+    assert controle.registrar_consulta("colaborador1") == (True, 1)
+    assert controle.obter_consultas("colaborador1") == 1
+
+
+def test_controle_consultas_migra_contador_antigo_sem_creditos_extras():
+    from datetime import datetime, timezone
+    import controle_consultas as controle
+    dados = {"versao": 1, "consultas": {"colaborador3": 7}}
+    agora = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+    usado, alterado = controle._uso_e_normalizar_ciclo(dados, "colaborador3", agora)
+    assert usado == 7
+    assert alterado is True
+    assert dados["consultas"]["colaborador3"] == 7
+    assert dados["ciclos"]["colaborador3"] == agora.isoformat()
