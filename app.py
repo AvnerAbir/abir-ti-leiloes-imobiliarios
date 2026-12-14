@@ -9,6 +9,11 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from coleta.links_anuncios import (
+    link_individual_do_registro as _resolver_link_individual,
+    link_alternativo_do_registro,
+)
+
 
 # ==========================================================
 # CONFIGURACOES
@@ -355,63 +360,40 @@ def mostrar_valor(valor):
 
 
 def link_individual_do_registro(registro):
-    """Prioriza a página do imóvel/leiloeiro; nunca usa o catálogo genérico do Bradesco como anúncio."""
-    origem = normalizar_texto(registro.get("Site_Origem", ""))
-    eh_bradesco = "bradesco" in origem or "vitrine" in origem
-
-    campos_prioritarios = (
-        "external_listing_url", "Link_Leiloeiro", "Link_Anuncio_Individual",
-        "URL_Anuncio_Individual", "listing_url", "Link_Imovel",
-    )
-    for campo in campos_prioritarios:
-        valor = str(registro.get(campo, "") or "").strip()
-        if not valor.startswith(("http://", "https://")):
-            continue
-        generico_bradesco = eh_bradesco and "vitrinebradesco.com.br" in valor.casefold() and (
-            "/auctions?" in valor.casefold()
-            or valor.casefold().rstrip("/").endswith("/auctions")
-            or valor.casefold().rstrip("/").endswith("vitrinebradesco.com.br")
-        )
-        if not generico_bradesco:
-            return valor
-
-    slug = str(registro.get("slug", registro.get("Slug", "")) or "").strip()
-    if eh_bradesco and slug.casefold() not in ("", "nan", "none"):
-        return "https://vitrinebradesco.com.br/auctions/" + slug.lstrip("/")
-
-    link = str(registro.get("Link", "") or "").strip()
-    if eh_bradesco:
-        link_normalizado = link.casefold().rstrip("/")
-        if "vitrinebradesco.com.br" in link_normalizado and (
-            link_normalizado.endswith("/auctions")
-            or "type=realstate" in link_normalizado
-            or link_normalizado.endswith("vitrinebradesco.com.br")
-        ):
-            return ""
-    return link
+    """Mantém compatibilidade com o app e delega a resolução segura por fonte."""
+    return _resolver_link_individual(registro)
 
 
-def renderizar_link_anuncio(link, rotulo="Abrir anúncio"):
-    """Exibe o anúncio individual e, para links da Caixa, uma rota alternativa oficial."""
+def renderizar_link_anuncio(link, rotulo="Abrir anúncio", link_alternativo=""):
+    """Mostra o anúncio individual e uma alternativa individual quando disponível."""
     link = str(link or "").strip()
     if not link.startswith(("http://", "https://")):
         return
 
     st.link_button(rotulo, link, use_container_width=True)
 
-    # A Caixa pode responder HTTP 403 em links individuais por regras do portal/CDN.
-    # Como o app não controla essa resposta externa, oferece também a busca oficial.
+    alternativo = str(link_alternativo or "").strip()
+    if alternativo.startswith(("http://", "https://")) and alternativo != link:
+        st.caption(
+            "Se o portal oficial não abrir, consulte a ficha individual alternativa "
+            "do mesmo imóvel."
+        )
+        st.link_button(
+            "Abrir ficha alternativa deste imóvel",
+            alternativo,
+            use_container_width=True
+        )
+
     if "venda-imoveis.caixa.gov.br" in link.casefold():
         st.caption(
-            "Se a página individual da Caixa apresentar erro 403, isso é um bloqueio "
-            "do portal externo e não significa que o imóvel foi retirado."
+            "Se o portal da Caixa estiver temporariamente indisponível, "
+            "a alternativa acima abre a ficha individual correspondente, quando disponível."
         )
         st.link_button(
             "Abrir busca oficial de imóveis da Caixa",
             "https://venda-imoveis.caixa.gov.br/sistema/busca-imovel.asp?hdnNumTipoVenda=0",
             use_container_width=True
         )
-
 
 def normalizar_texto(texto):
 
@@ -1183,7 +1165,7 @@ else:
 
                 if link.startswith(("http://", "https://")):
 
-                    renderizar_link_anuncio(link, "Abrir anúncio")
+                    renderizar_link_anuncio(link, "Abrir anúncio", link_alternativo_do_registro(registro))
 
 
 
@@ -1487,7 +1469,7 @@ else:
 
         if link.startswith(("http://", "https://")):
 
-            renderizar_link_anuncio(link, "🔗 Abrir anúncio original do imóvel")
+            renderizar_link_anuncio(link, "🔗 Abrir anúncio original do imóvel", link_alternativo_do_registro(registro))
 
 
 # ==========================================================
