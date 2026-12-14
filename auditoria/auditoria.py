@@ -66,37 +66,40 @@ def _ler(token, cipher, owner, repo, branch):
     return data, item.get("sha")
 
 
-def registrar_evento(usuario: str, perfil: str, evento: str, detalhes: dict | None = None):
-    """Grava um evento. Nunca enviar senhas, tokens ou conteúdo confidencial."""
+def registrar_eventos(usuario: str, perfil: str, eventos: list[dict]):
+    """Grava vários eventos em uma única operação remota."""
     usuario = str(usuario or "").strip()
-    if not usuario:
+    if not usuario or not eventos:
         return False
     permitido = {"login", "consulta_confirmada", "imovel_exibido",
                  "relatorio_word_gerado", "relatorio_html_gerado",
                  "relatorio_compartilhado"}
-    if evento not in permitido:
-        raise ValueError("Tipo de evento de auditoria não permitido.")
-    safe = {}
-    for key, value in (detalhes or {}).items():
-        if key.casefold() in {"senha", "password", "token", "authorization", "cookie"}:
-            continue
-        if isinstance(value, (str, int, float, bool)) or value is None:
-            safe[str(key)[:60]] = str(value)[:300] if isinstance(value, str) else value
+    novos = []
+    for evento in eventos:
+        tipo = str(evento.get("evento", ""))
+        if tipo not in permitido:
+            raise ValueError("Tipo de evento de auditoria não permitido.")
+        safe = {}
+        for key, value in (evento.get("detalhes") or {}).items():
+            if str(key).casefold() in {"senha", "password", "token", "authorization", "cookie"}:
+                continue
+            if isinstance(value, (str, int, float, bool)) or value is None:
+                safe[str(key)[:60]] = str(value)[:300] if isinstance(value, str) else value
+        novos.append({
+            "id": __import__("uuid").uuid4().hex,
+            "data_hora_utc": datetime.now(timezone.utc).isoformat(),
+            "usuario": usuario[:100],
+            "perfil": str(perfil or "")[:100],
+            "evento": tipo,
+            "detalhes": safe,
+        })
     token, cipher, owner, repo, branch = _config()
-    item = {
-        "id": __import__("uuid").uuid4().hex,
-        "data_hora_utc": datetime.now(timezone.utc).isoformat(),
-        "usuario": usuario[:100],
-        "perfil": str(perfil or "")[:100],
-        "evento": evento,
-        "detalhes": safe,
-    }
     for _ in range(MAX_TENTATIVAS):
         data, sha = _ler(token, cipher, owner, repo, branch)
-        data["eventos"].append(item)
+        data["eventos"].extend(novos)
         encrypted = cipher.encrypt(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         body = {
-            "message": f"Auditoria ABIR TI: {evento}",
+            "message": f"Auditoria ABIR TI: {len(novos)} evento(s)",
             "content": base64.b64encode(encrypted).decode("ascii"),
             "branch": branch,
         }
@@ -110,6 +113,9 @@ def registrar_evento(usuario: str, perfil: str, evento: str, detalhes: dict | No
             raise RuntimeError(f"Falha ao gravar auditoria (HTTP {resp.status_code}).")
     raise RuntimeError("Auditoria com muitas gravações simultâneas. Tente novamente.")
 
+
+def registrar_evento(usuario: str, perfil: str, evento: str, detalhes: dict | None = None):
+    return registrar_eventos(usuario, perfil, [{"evento": evento, "detalhes": detalhes or {}}])
 
 def carregar_eventos(dias: int = 30):
     token, cipher, owner, repo, branch = _config()
