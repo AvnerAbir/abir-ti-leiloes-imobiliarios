@@ -88,8 +88,10 @@ jobs:
         run: python -m compileall -q app.py relatorios tests
 
   validar_ipea:
-    name: Diagnóstico independente Ipea e IBGE municipal
+    name: Diagnóstico externo Ipea e IBGE municipal (não bloqueante)
     runs-on: ubuntu-latest
+    # Serviços públicos podem limitar IPs de runners; o teste sintético continua obrigatório.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -162,8 +164,10 @@ jobs:
           PY
 
   validar_ibge:
-    name: IBGE ao vivo e geração integrada dos relatórios
+    name: Diagnóstico externo IBGE e geração integrada (não bloqueante)
     runs-on: ubuntu-latest
+    # Falhas HTTP de terceiros não devem reprovar testes de código/geração isolados.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
