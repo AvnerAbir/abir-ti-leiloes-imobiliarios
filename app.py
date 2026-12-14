@@ -354,8 +354,38 @@ def mostrar_valor(valor):
     return valor
 
 
+def link_individual_do_registro(registro):
+    """Prioriza a página do imóvel/leiloeiro; nunca usa o catálogo genérico do Bradesco como anúncio."""
+    origem = normalizar_texto(registro.get("Site_Origem", ""))
+    eh_bradesco = "bradesco" in origem or "vitrine" in origem
+
+    campos_prioritarios = (
+        "external_listing_url", "Link_Leiloeiro", "Link_Anuncio_Individual",
+        "URL_Anuncio_Individual", "listing_url", "Link_Imovel",
+    )
+    for campo in campos_prioritarios:
+        valor = str(registro.get(campo, "") or "").strip()
+        if valor.startswith(("http://", "https://")):
+            return valor
+
+    slug = str(registro.get("slug", registro.get("Slug", "")) or "").strip()
+    if eh_bradesco and slug:
+        return "https://vitrinebradesco.com.br/auctions/" + slug.lstrip("/")
+
+    link = str(registro.get("Link", "") or "").strip()
+    if eh_bradesco:
+        link_normalizado = link.casefold().rstrip("/")
+        if "vitrinebradesco.com.br" in link_normalizado and (
+            link_normalizado.endswith("/auctions")
+            or "type=realstate" in link_normalizado
+            or link_normalizado.endswith("vitrinebradesco.com.br")
+        ):
+            return ""
+    return link
+
+
 def renderizar_link_anuncio(link, rotulo="Abrir anúncio"):
-    """Exibe o anúncio original e, para links da Caixa, uma rota alternativa oficial."""
+    """Exibe o anúncio individual e, para links da Caixa, uma rota alternativa oficial."""
     link = str(link or "").strip()
     if not link.startswith(("http://", "https://")):
         return
