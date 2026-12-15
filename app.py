@@ -1674,7 +1674,7 @@ st.markdown("""
 ">
     <strong>ABIR TI</strong><br>
     Inteligência em Leilões Imobiliários<br><br>
-    Página desenvolvida por Petercley
+    Desenvolvido por: <a href="https://avnerabir.github.io/" target="_blank">ABIR Soluções de TI</a>
 </div>
 """, unsafe_allow_html=True)
 
