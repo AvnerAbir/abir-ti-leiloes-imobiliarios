@@ -431,9 +431,42 @@ def usuario_e_admin():
     return usuario in {"admin", "administrador"} or perfil in {"admin", "administrador", "administrativo"}
 
 
+# Grafias reconhecidas da Dra. Vanessa Cavalcanti (inclui a grafia
+# "cavancanti", como o nome dela já foi escrito). A comparação é feita
+# sobre texto normalizado: sem acentos, sem caixa e sem separadores,
+# para casar logins como "vanessa.cavalcanti", "dra_vanessa",
+# "VanessaCavalcanti" ou perfil "Dra. Vanessa".
+_MARCADORES_VANESSA = ("vanessa", "cavalcanti", "cavancanti")
+
+
+def _texto_identidade(valor):
+    return "".join(
+        caractere
+        for caractere in normalizar_texto(valor)
+        if caractere.isalnum()
+    )
+
+
 def usuario_e_vanessa():
-    usuario, perfil = _identidade_atual()
-    return "vanessa" in usuario or "vanessa" in perfil
+    """Dra. Vanessa Cavalcanti: acesso ilimitado e relatórios liberados.
+
+    Reconhece a conta por usuário, perfil ou nome da sessão, em qualquer
+    grafia conhecida do nome dela. É a única porta de identificação:
+    limite_consultas_usuario() e usuario_pode_acessar_relatorios()
+    dependem desta função, então corrigir aqui libera consultas sem
+    limite, download CSV, relatório Word, relatório HTML e auditoria.
+    """
+    candidatos = (
+        st.session_state.get("usuario_atual", ""),
+        st.session_state.get("perfil_atual", ""),
+        st.session_state.get("nome_atual", ""),
+        st.session_state.get("nome", ""),
+    )
+    for candidato in candidatos:
+        texto = _texto_identidade(candidato)
+        if texto and any(marcador in texto for marcador in _MARCADORES_VANESSA):
+            return True
+    return False
 
 
 def usuario_e_tassiana():
