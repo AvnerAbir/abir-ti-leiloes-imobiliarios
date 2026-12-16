@@ -18,6 +18,17 @@ da base, mantendo as demais fontes. Regras de segurança:
 - pausa entre requisições; para na hora em 403/429 (política fontes.json).
 
 Uso: python coleta/coletar_caixa.py [--ufs AC,SP] [--dry-run]
+
+Importacao manual assistida (quando o download automatico recebe
+403, como no teste do GitHub Actions em 15/12/2026 — nao insistir
+nem contornar): baixar os CSVs oficiais pelo navegador em
+https://venda-imoveis.caixa.gov.br/sistema/download-lista.asp
+("Lista completa de imoveis", um arquivo por UF), salvar numa pasta
+e rodar:
+  python coleta/coletar_caixa.py --pasta-local pasta_dos_csvs
+Aceita nomes Lista_imoveis_{UF}.csv ou qualquer .csv com a UF no
+nome. Exige as 27 UFs (ou as listadas em --ufs); faltando alguma,
+aborta sem tocar a base. Mesma sanidade/backup do modo automatico.
 """
 import argparse
 import csv
@@ -108,25 +119,52 @@ def parsear(texto, uf):
     return saida
 
 
+def ler_local(pasta, uf):
+    """Importacao assistida: le o CSV oficial ja baixado pelo navegador."""
+    candidatos = sorted(Path(pasta).glob("*.csv"))
+    arquivo = next((p for p in candidatos
+                    if uf.lower() in p.name.lower()), None)
+    if arquivo is None:
+        raise RuntimeError(f"arquivo da UF {uf} nao encontrado em {pasta}")
+    bruto = arquivo.read_bytes()
+    for cod in ("utf-8-sig", "latin-1"):
+        try:
+            texto = bruto.decode(cod)
+            break
+        except UnicodeDecodeError:
+            continue
+    if "<html" in texto[:500].lower():
+        raise RuntimeError(f"{arquivo.name}: conteudo HTML, nao CSV oficial")
+    return texto
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ufs", default=",".join(UFS))
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--pasta-local", default=None,
+                    help="pasta com os CSVs oficiais baixados pelo "
+                         "navegador (importacao manual assistida)")
+    ap.add_argument("--base", default=str(BASE))
     args = ap.parse_args()
     ufs = [u.strip().upper() for u in args.ufs.split(",") if u.strip()]
+    base = Path(args.base)
 
     novos = []
     for uf in ufs:
         try:
-            regs = parsear(baixar(uf), uf)
+            texto = (ler_local(args.pasta_local, uf) if args.pasta_local
+                     else baixar(uf))
+            regs = parsear(texto, uf)
         except Exception as e:  # qualquer falha: aborta sem tocar a base
             print(f"ABORTADO em {uf}: {e}. Base nao alterada.")
             return 1
         print(f"{uf}: {len(regs)} imoveis")
         novos.extend(regs)
-        time.sleep(random.uniform(PAUSA_MIN_S, PAUSA_MAX_S))
+        if not args.pasta_local:
+            time.sleep(random.uniform(PAUSA_MIN_S, PAUSA_MAX_S))
 
-    with BASE.open(newline="", encoding="utf-8-sig") as f:
+    with base.open(newline="", encoding="utf-8-sig") as f:
         leitor = csv.DictReader(f)
         colunas = leitor.fieldnames
         atuais = list(leitor)
@@ -139,9 +177,9 @@ def main():
         print("dry-run: nada gravado.")
         return 0
 
-    shutil.copy2(BASE, BASE.with_suffix(".csv.bak_antes_caixa"))
+    shutil.copy2(base, base.with_suffix(".csv.bak_antes_caixa"))
     restantes = [r for r in atuais if r.get("Site_Origem") != "Caixa"]
-    tmp = BASE.with_name(BASE.name + ".tmp")
+    tmp = base.with_name(base.name + ".tmp")
     with tmp.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=colunas)
         w.writeheader()

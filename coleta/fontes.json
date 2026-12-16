@@ -29,7 +29,8 @@
       "url": "https://venda-imoveis.caixa.gov.br/",
       "situacao": "pausada_captcha",
       "intervalo_segundos": 5,
-      "coleta_automatica": false
+      "coleta_automatica": false,
+      "observacao": "Download automatico 403 no GitHub Actions (15/12/2026). Caminho: importacao manual assistida dos CSVs oficiais (coletar_caixa.py --pasta-local). Nao contornar bloqueio/captcha."
     },
     {
       "id": "bradesco",
@@ -56,7 +57,8 @@
       "url": "https://www.santanderimoveis.com.br/",
       "situacao": "pausada_bloqueio",
       "intervalo_segundos": 5,
-      "coleta_automatica": false
+      "coleta_automatica": false,
+      "observacao": "403 ate no robots.txt em 16/12/2026 (WAF). Nao insistir nem contornar; reavaliar so com caminho oficial/parceria."
     },
     {
       "id": "brb",
@@ -281,7 +283,8 @@
       "url": null,
       "situacao": "mapear_fontes",
       "intervalo_segundos": 5,
-      "coleta_automatica": false
+      "coleta_automatica": false,
+      "observacao": "Coleta pausada por solicitacao em 10/12/2026 (historico/fontes_historicas.json) e robots.txt inacessivel em 16/12/2026. Nao coletar ate nova autorizacao e validacao de termos."
     },
     {
       "id": "buscai",
@@ -389,7 +392,18 @@
       "url": "https://hasta.com.br/leiloes/bancos",
       "situacao": "validar_termos_e_coleta",
       "intervalo_segundos": 10,
-      "coleta_automatica": false
+      "coleta_automatica": false,
+      "observacao": "Coleta pausada por solicitacao em 10/12/2026 (historico/fontes_historicas.json) e robots.txt inacessivel em 16/12/2026. Nao coletar ate nova autorizacao e validacao de termos."
+    },
+    {
+      "id": "pncp",
+      "nome": "PNCP — Portal Nacional de Contratações Públicas",
+      "categoria": "orgao_publico_agregador",
+      "url": "https://pncp.gov.br/",
+      "situacao": "ativa_api_publica",
+      "intervalo_segundos": 5,
+      "coleta_automatica": true,
+      "observacao": "API publica de consulta sem chave (Lei 14.133). Coletor coleta/coletar_pncp.py, modalidades leilao eletronico/presencial, filtro de imovel no objeto, diario 03h20 BRT. Testado em 16/12/2026: 33 ativos + 76 encerrados arquivados."
     }
   ]
 }
