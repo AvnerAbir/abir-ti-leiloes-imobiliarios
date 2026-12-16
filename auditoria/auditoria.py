@@ -165,3 +165,73 @@ def mostrar_painel_auditoria():
     resumo = (df.groupby(["Usuário", "Evento"]).size().unstack(fill_value=0).reset_index())
     st.markdown("**Resumo por usuário**")
     st.dataframe(resumo, use_container_width=True, hide_index=True)
+    _botao_resumo_dia()
+
+
+def resumo_dia_anterior(eventos):
+    """Agrega usuário × evento do dia anterior (horário de Brasília, UTC-3).
+
+    Retorna (data_iso, linhas) sem termo de pesquisa nem código de imóvel:
+    só contagens de logins, consultas, imóveis exibidos e relatórios.
+    """
+    agora_brt = datetime.now(timezone.utc) - timedelta(hours=3)
+    ontem = (agora_brt - timedelta(days=1)).date()
+    categorias = {
+        "login": "logins",
+        "consulta_confirmada": "consultas",
+        "imovel_exibido": "imoveis_exibidos",
+        "relatorio_word_gerado": "relatorios",
+        "relatorio_html_gerado": "relatorios",
+        "relatorio_compartilhado": "relatorios",
+    }
+    por_usuario = {}
+    for e in eventos:
+        dt = e.get("data_hora_utc")
+        if not isinstance(dt, datetime):
+            continue
+        if (dt - timedelta(hours=3)).date() != ontem:
+            continue
+        categoria = categorias.get(e.get("evento", ""))
+        if not categoria:
+            continue
+        usuario = str(e.get("usuario", "") or "")
+        linha = por_usuario.setdefault(usuario, {
+            "usuario": usuario,
+            "perfil": str(e.get("perfil", "") or ""),
+            "logins": 0,
+            "consultas": 0,
+            "imoveis_exibidos": 0,
+            "relatorios": 0,
+        })
+        linha[categoria] += 1
+    linhas = [por_usuario[u] for u in sorted(por_usuario)]
+    return ontem.isoformat(), linhas
+
+
+def _botao_resumo_dia():
+    """Botão 'Baixar resumo do dia' no painel admin (Opção A, aprovada em 16/12/2026)."""
+    st.markdown("**Resumo do dia anterior (para o relatório das 8h)**")
+    try:
+        eventos = carregar_eventos(7)
+    except Exception as exc:
+        st.error(f"Não foi possível carregar a auditoria: {exc}")
+        return
+    data_iso, linhas = resumo_dia_anterior(eventos)
+    if not linhas:
+        st.info(f"Sem eventos de auditoria em {data_iso} (horário de Brasília).")
+        return
+    df = pd.DataFrame(linhas, columns=[
+        "usuario", "perfil", "logins", "consultas", "imoveis_exibidos", "relatorios",
+    ])
+    st.dataframe(df, use_container_width=True, hide_index=True)
+    conteudo = json.dumps(
+        {"data": data_iso, "fuso": "America/Sao_Paulo", "usuarios": linhas},
+        ensure_ascii=False, indent=2,
+    )
+    st.download_button(
+        "Baixar resumo do dia",
+        data=conteudo.encode("utf-8"),
+        file_name=f"auditoria-resumo-{data_iso}.json",
+        mime="application/json",
+        key="abir_auditoria_baixar_resumo_dia",
+    )
