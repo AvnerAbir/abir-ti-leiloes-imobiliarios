@@ -4,18 +4,18 @@
   "janela_dias": 60,
   "modalidades": {
     "Leilão eletrônico (PNCP)": {
-      "lidos": 310,
+      "lidos": 312,
       "paginas": 7
     },
     "Leilão presencial (PNCP)": {
-      "lidos": 89,
+      "lidos": 90,
       "paginas": 2
     }
   },
-  "imoveis_no_periodo": 109,
-  "ativos_na_base": 33,
-  "encerrados_arquivados_novos": 76,
-  "base_antes": 27171,
-  "base_depois": 27204,
-  "pncp_antes": 0
+  "imoveis_no_periodo": 110,
+  "ativos_na_base": 34,
+  "encerrados_arquivados_novos": 0,
+  "base_antes": 23899,
+  "base_depois": 23900,
+  "pncp_antes": 33
 }
