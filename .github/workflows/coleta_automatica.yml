@@ -1,0 +1,65 @@
+name: Coleta automatica de imoveis
+
+# Migracao completa para o GitHub Actions (maquina do Petercley desligada):
+# - Caixa: lista oficial aberta (CSV por UF), todo dia as 02h BRT.
+# - Lance no Leilao: coletor Playwright existente, todo dia as 02h40 BRT.
+# Qualquer falha de fonte aborta aquela etapa sem tocar a base.
+on:
+  schedule:
+    # Decisao do Petercley: trabalhar todo dia a partir das 02h BRT (05h UTC),
+    # fontes espacadas para nao bater nos portais ao mesmo tempo.
+    - cron: "0 5 * * *"      # 02h00 BRT diario: Caixa (lista oficial)
+    - cron: "40 5 * * *"     # 02h40 BRT diario: Lance
+  workflow_dispatch:
+    inputs:
+      fonte:
+        description: "caixa, lance ou ambas"
+        default: "ambas"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: coleta-abir-ti
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Coletar Caixa (lista oficial CSV por UF)
+        if: (github.event_name == 'schedule' && github.event.schedule == '0 5 * * *') || inputs.fonte == 'caixa' || inputs.fonte == 'ambas'
+        run: python coleta/coletar_caixa.py
+
+      - name: Instalar Playwright (Lance)
+        if: >
+          (github.event_name == 'schedule' && github.event.schedule == '40 5 * * *')
+          || inputs.fonte == 'lance' || inputs.fonte == 'ambas'
+        run: |
+          pip install playwright==1.65.2
+          playwright install --with-deps chromium
+
+      - name: Coletar Lance no Leilao e integrar
+        if: >
+          (github.event_name == 'schedule' && github.event.schedule == '40 5 * * *')
+          || inputs.fonte == 'lance' || inputs.fonte == 'ambas'
+        run: |
+          python coleta/coletar_lance.py
+          python coleta/integrar_lance.py
+
+      - name: Publicar base atualizada
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coleta/base_consolidada_com_caixa.csv coleta/lance_novo_progressivo.csv
+          if ! git diff --cached --quiet; then
+            git commit -m "Coleta automatica: atualiza base de imoveis"
+            git push
+          else
+            echo "Nenhuma alteracao na base."
+          fi
