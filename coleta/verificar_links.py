@@ -8,8 +8,16 @@ Regras de seguranca:
   proxima rodada. Em 429/403 repetido, para de consultar aquele portal.
 - Ritmo respeitoso: 1 requisicao por vez, pausa entre requisicoes.
 - Backup da base antes de substituir; substituicao atomica.
-- Sanidade: aborta sem substituir se a remocao passar de 30% da base
-  ou de 50% de uma fonte (sinal de bloqueio, nao de imoveis vendidos).
+- Sanidade: aborta sem substituir se a remocao aplicada passar de 30%
+  da base. Remocao acima de 50% de UMA fonte nao aborta mais tudo:
+  aquela fonte e preservada integralmente (nenhum item dela e removido),
+  o relatorio lista o que seria removido para conferencia manual, e as
+  demais fontes publicam normalmente. (Correcao 17/12/2026: a trava
+  antiga abortava a verificacao inteira por causa da Mega Leiloes,
+  24/27 itens, em 3 execucoes seguidas.)
+- Portais conhecidos por bloquear robo (403) nem sao consultados:
+  os itens ficam como indeterminados sem gastar requisicao nem tempo.
+  Nao contornar bloqueio/captcha de nenhum portal.
 
 Uso:
   python coleta/verificar_links.py                 # base inteira
@@ -36,6 +44,14 @@ PAUSA_SEGUNDOS = 2.0
 TIMEOUT = 20
 MAX_REMOCAO_TOTAL = 0.30
 MAX_REMOCAO_FONTE = 0.50
+
+# Portais que ja responderam 403 a robo e estao pausados (fontes.json):
+# nao consultar de novo a cada rodada. Reavaliar so com caminho oficial.
+PORTAIS_PAUSADOS = {
+    "venda-imoveis.caixa.gov.br",
+    "www.portalzuk.com.br",
+    "d1lance.com.br",
+}
 
 MARCADORES_ENCERRADO = (
     "imóvel não encontrado", "imovel nao encontrado",
@@ -97,7 +113,7 @@ def main():
                 por_fonte[fonte] += 1
 
     resultados = {}
-    bloqueados = set()  # portais que responderam 403/429: nao insistir
+    bloqueados = set(PORTAIS_PAUSADOS)  # pausados conhecidos + 403/429 da rodada
     for i, r in enumerate(alvos, 1):
         url = (r.get("Link") or "").strip()
         if not url:
@@ -114,15 +130,36 @@ def main():
             print(f"{i}/{len(alvos)} verificados", flush=True)
         time.sleep(PAUSA_SEGUNDOS)
 
-    removidos = [r for r in alvos
-                 if resultados.get((r.get("Link") or "").strip(), ("",))[0] == "inexistente"]
+    candidatos = [r for r in alvos
+                  if resultados.get((r.get("Link") or "").strip(), ("",))[0] == "inexistente"]
+    cand_por_fonte = Counter((r.get("Site_Origem") or "?").strip() for r in candidatos)
+
+    # Trava por fonte: fonte com remocao suspeita (>50%) e preservada
+    # integralmente e relatada para conferencia manual; nao aborta o resto.
+    fontes_suspeitas = {
+        fonte for fonte, n in cand_por_fonte.items()
+        if antes[fonte] and n > MAX_REMOCAO_FONTE * antes[fonte]
+    }
+    removidos = [r for r in candidatos
+                 if (r.get("Site_Origem") or "?").strip() not in fontes_suspeitas]
+    bloqueados_por_fonte = {}
+    for r in candidatos:
+        fonte = (r.get("Site_Origem") or "?").strip()
+        if fonte in fontes_suspeitas:
+            bloqueados_por_fonte.setdefault(fonte, []).append(
+                (r.get("Link") or "").strip())
     rem_por_fonte = Counter((r.get("Site_Origem") or "?").strip() for r in removidos)
+
     relatorio = {
         "quando": datetime.now(timezone.utc).isoformat(),
         "modo": "amostra" if args.amostra else "completo",
         "verificados": len(resultados),
         "antes_por_fonte": dict(antes),
         "removidos_por_fonte": dict(rem_por_fonte),
+        "remocao_bloqueada_por_fonte": {
+            fonte: {"quantidade": len(urls), "urls": urls}
+            for fonte, urls in bloqueados_por_fonte.items()
+        },
         "indeterminados": sum(1 for e, _ in resultados.values() if e == "indeterminado"),
         "portais_pausados": sorted(bloqueados),
     }
@@ -130,32 +167,40 @@ def main():
     if args.amostra:
         return 0
 
-    # Sanidade antes de gravar
-    if len(removidos) > MAX_REMOCAO_TOTAL * len(linhas):
-        print("ABORTADO: remocao acima de 30% da base; base nao alterada.")
-        return 2
-    for fonte, n in rem_por_fonte.items():
-        if antes[fonte] and n > MAX_REMOCAO_FONTE * antes[fonte]:
-            print(f"ABORTADO: remocao acima de 50% da fonte {fonte}; base nao alterada.")
-            return 2
+    for fonte in sorted(fontes_suspeitas):
+        print(f"AVISO: remocao acima de 50% da fonte {fonte} "
+              f"({cand_por_fonte[fonte]}/{antes[fonte]}); fonte preservada, "
+              "itens listados no relatorio para conferencia manual.")
 
-    backup = BASE.with_suffix(f".bak-{datetime.now():%Y%m%d%H%M%S}.csv")
-    shutil.copy2(BASE, backup)
-    urls_remover = {(r.get("Link") or "").strip() for r in removidos}
-    restantes = [r for r in linhas if (r.get("Link") or "").strip() not in urls_remover]
-    tmp = BASE.with_suffix(".tmp.csv")
-    with tmp.open("w", newline="", encoding="utf-8") as f:
-        escritor = csv.DictWriter(f, fieldnames=colunas)
-        escritor.writeheader()
-        escritor.writerows(restantes)
-    tmp.replace(BASE)
+    # Sanidade total sobre a remocao que seria APLICADA
+    if len(removidos) > MAX_REMOCAO_TOTAL * len(linhas):
+        print("ABORTADO: remocao aplicada acima de 30% da base; base nao alterada.")
+        RELATORIO.write_text(json.dumps(relatorio, ensure_ascii=False, indent=2),
+                             encoding="utf-8")
+        return 2
+
+    if removidos:
+        backup = BASE.with_suffix(f".bak-{datetime.now():%Y%m%d%H%M%S}.csv")
+        shutil.copy2(BASE, backup)
+        urls_remover = {(r.get("Link") or "").strip() for r in removidos}
+        restantes = [r for r in linhas if (r.get("Link") or "").strip() not in urls_remover]
+        tmp = BASE.with_suffix(".tmp.csv")
+        with tmp.open("w", newline="", encoding="utf-8") as f:
+            escritor = csv.DictWriter(f, fieldnames=colunas)
+            escritor.writeheader()
+            escritor.writerows(restantes)
+        tmp.replace(BASE)
+        relatorio["backup"] = backup.name
+    else:
+        restantes = linhas
+        print("Nenhuma remocao aplicada nesta rodada.")
+
     relatorio["depois_por_fonte"] = dict(
         Counter((r.get("Site_Origem") or "?").strip() for r in restantes))
-    relatorio["backup"] = backup.name
     RELATORIO.write_text(json.dumps(relatorio, ensure_ascii=False, indent=2),
                          encoding="utf-8")
     print(f"Base atualizada: {len(linhas)} -> {len(restantes)} "
-          f"({len(removidos)} removidos). Backup: {backup.name}")
+          f"({len(removidos)} removidos).")
     return 0
 
 
