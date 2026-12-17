@@ -4,6 +4,12 @@ name: Verificacao da base a cada 36 horas
 # Solucao: o workflow acorda a cada 12h e so executa de verdade se
 # ja passaram 36h da ultima verificacao (arquivo de controle abaixo).
 # Na pratica, roda a cada 36-48h, sem intervencao manual.
+#
+# Correcao 17/12/2026:
+# - Fonte com remocao suspeita (>50%) aborta SO ela dentro do script;
+#   as demais fontes publicam normalmente (ver coleta/verificar_links.py).
+# - A publicacao roda mesmo se o script falhar, para o relatorio da
+#   verificacao nunca se perder; o horario so e registrado em sucesso.
 on:
   schedule:
     - cron: "17 3,15 * * *"   # 03:17 e 15:17 UTC
@@ -53,18 +59,22 @@ jobs:
           python-version: "3.12"
 
       - name: Verificar links e retirar inexistentes
+        id: verificar
         if: steps.portao.outputs.executar == 'true'
         run: python coleta/verificar_links.py
 
-      - name: Registrar horario e publicar
-        if: steps.portao.outputs.executar == 'true'
+      - name: Registrar horario da verificacao
+        if: steps.portao.outputs.executar == 'true' && steps.verificar.outcome == 'success'
+        run: date +%s > coleta/.ultima_verificacao
+
+      - name: Publicar resultado
+        if: always() && steps.portao.outputs.executar == 'true'
         run: |
-          date +%s > coleta/.ultima_verificacao
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add coleta/base_consolidada_com_caixa.csv \
-                  coleta/relatorio_verificacao.json \
-                  coleta/.ultima_verificacao
+          git add coleta/base_consolidada_com_caixa.csv
+          git add coleta/relatorio_verificacao.json 2>/dev/null || true
+          git add coleta/.ultima_verificacao 2>/dev/null || true
           if ! git diff --cached --quiet; then
             git commit -m "Verificacao 36h: retira anuncios inexistentes da base"
             git push
