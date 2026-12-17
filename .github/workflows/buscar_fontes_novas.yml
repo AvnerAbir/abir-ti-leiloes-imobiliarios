@@ -1,0 +1,46 @@
+name: "Busca de fontes novas (semanal, madrugada)"
+
+# Decisao do Petercley (17/12/2026): busca programada de fontes novas
+# junto da rotina da madrugada, "sempre de madrugada pra nao estressar
+# o site dos outros". Cadencia semanal, horario nao redondo.
+# Gera relatorio de candidatas em relatorios/fontes-novas/ para
+# aprovacao dele. NENHUMA fonte nova e ligada sem aprovacao.
+on:
+  schedule:
+    - cron: "37 7 * * 1"   # segunda, 04h37 BRT
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: busca-fontes-novas-abir-ti
+  cancel-in-progress: false
+
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Checar candidatas (robots.txt + pagina inicial, leve)
+        run: python coleta/buscar_fontes_novas.py
+
+      - name: Publicar relatorio de candidatas
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add relatorios/fontes-novas/
+          if git diff --cached --quiet; then
+            echo "Sem relatorio novo."
+            exit 0
+          fi
+          git commit -m "Busca semanal de fontes novas: relatorio de candidatas"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && break
+            sleep $((i * 13))
+          done

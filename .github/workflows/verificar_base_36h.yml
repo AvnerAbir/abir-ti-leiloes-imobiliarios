@@ -1,18 +1,12 @@
 name: Verificacao da base a cada 36 horas
 
-# O cron do GitHub Actions nao expressa "a cada 36h" diretamente.
-# Solucao: o workflow acorda a cada 12h e so executa de verdade se
-# ja passaram 36h da ultima verificacao (arquivo de controle abaixo).
-# Na pratica, roda a cada 36-48h, sem intervencao manual.
-#
-# Correcao 17/12/2026:
-# - Fonte com remocao suspeita (>50%) aborta SO ela dentro do script;
-#   as demais fontes publicam normalmente (ver coleta/verificar_links.py).
-# - A publicacao roda mesmo se o script falhar, para o relatorio da
-#   verificacao nunca se perder; o horario so e registrado em sucesso.
+# Ajuste de 17/12/2026 (decisao do Petercley): acordar so de madrugada,
+# para nao estressar o site dos outros. O portao das 36h continua igual;
+# acordando 1x/dia as 04h17 BRT, a verificacao roda na pratica a cada
+# ~48h (sempre >= 36h), sem intervencao manual.
 on:
   schedule:
-    - cron: "17 3,15 * * *"   # 03:17 e 15:17 UTC
+    - cron: "17 7 * * *"   # 04h17 BRT, todo dia (portao de 36h decide)
   workflow_dispatch:
     inputs:
       forcar:
@@ -24,7 +18,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: verificacao-base-abir-ti
+  group: coleta-base-abir-ti
   cancel-in-progress: false
 
 jobs:
@@ -59,25 +53,24 @@ jobs:
           python-version: "3.12"
 
       - name: Verificar links e retirar inexistentes
-        id: verificar
         if: steps.portao.outputs.executar == 'true'
         run: python coleta/verificar_links.py
 
-      - name: Registrar horario da verificacao
-        if: steps.portao.outputs.executar == 'true' && steps.verificar.outcome == 'success'
-        run: date +%s > coleta/.ultima_verificacao
-
-      - name: Publicar resultado
-        if: always() && steps.portao.outputs.executar == 'true'
+      - name: Registrar horario e publicar
+        if: steps.portao.outputs.executar == 'true'
         run: |
+          date +%s > coleta/.ultima_verificacao
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add coleta/base_consolidada_com_caixa.csv
-          git add coleta/relatorio_verificacao.json 2>/dev/null || true
-          git add coleta/.ultima_verificacao 2>/dev/null || true
-          if ! git diff --cached --quiet; then
-            git commit -m "Verificacao 36h: retira anuncios inexistentes da base"
-            git push
-          else
+          git add coleta/base_consolidada_com_caixa.csv \
+                  coleta/relatorio_verificacao.json \
+                  coleta/.ultima_verificacao
+          if git diff --cached --quiet; then
             echo "Nenhuma alteracao."
+            exit 0
           fi
+          git commit -m "Verificacao 36h (madrugada): retira anuncios inexistentes"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && break
+            sleep $((i * 29))
+          done

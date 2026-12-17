@@ -1,0 +1,68 @@
+name: "Coleta madrugada - Caixa"
+
+# Fonte individualizada (decisao do Petercley, 17/12/2026): uma fonte nao
+# trava a outra. Caixa roda sozinha de madrugada, em horario nao redondo,
+# para nao estressar o site dos outros.
+# A Caixa bloqueia robo (403) inclusive no GitHub Actions: se falhar por
+# bloqueio, e o esperado e NADA e gravado (trava de sanidade + backup no
+# coletor). O caminho oficial e a importacao assistida dos CSVs oficiais
+# baixados pelo navegador do dono. Nunca contornar bloqueio/captcha.
+on:
+  schedule:
+    - cron: "7 5 * * *"    # 02h07 BRT, todo dia
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Grupo compartilhado so para nao haver dois pushes na base ao mesmo tempo;
+# cancel-in-progress false = enfileira, nunca cancela a outra fonte.
+concurrency:
+  group: coleta-base-abir-ti
+  cancel-in-progress: false
+
+jobs:
+  caixa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Coletar Caixa (lista oficial CSV por UF)
+        id: coleta
+        run: python coleta/coletar_caixa.py
+
+      - name: Publicar base atualizada (so se a coleta deu certo)
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coleta/base_consolidada_com_caixa.csv
+          if git diff --cached --quiet; then
+            echo "Nenhuma alteracao na base."
+            exit 0
+          fi
+          git commit -m "Coleta madrugada Caixa: atualiza base de imoveis"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && break
+            echo "Push falhou (tentativa $i), aguardando..."
+            sleep $((i * 17))
+          done
+
+      - name: Aviso de falha identificando a fonte
+        if: failure()
+        run: |
+          {
+            echo "## Falha na coleta da madrugada - fonte: CAIXA"
+            echo ""
+            echo "A base NAO foi alterada (trava de sanidade/backup do coletor)."
+            echo "Se o log mostrar HTTP 403 ou resposta HTML, e o bloqueio"
+            echo "conhecido da Caixa contra robo: esperado, sem insistencia."
+            echo "Caminho oficial: importacao assistida dos 27 CSVs oficiais"
+            echo "baixados pelo navegador do dono."
+            echo "As outras fontes (Lance, PNCP) rodam em workflows proprios"
+            echo "e nao foram afetadas por esta falha."
+          } >> "$GITHUB_STEP_SUMMARY"

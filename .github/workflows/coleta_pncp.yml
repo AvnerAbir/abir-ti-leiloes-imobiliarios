@@ -1,0 +1,61 @@
+name: "Coleta madrugada - PNCP"
+
+# Fonte individualizada (decisao do Petercley, 17/12/2026): uma fonte nao
+# trava a outra. PNCP (API publica oficial) roda sozinho de madrugada, em
+# horario nao redondo, para nao estressar o site dos outros.
+on:
+  schedule:
+    - cron: "41 6 * * *"   # 03h41 BRT, todo dia
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: coleta-base-abir-ti
+  cancel-in-progress: false
+
+jobs:
+  pncp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Coletar PNCP (API publica, leiloes de orgaos publicos)
+        id: coleta
+        run: python coleta/coletar_pncp.py
+
+      - name: Publicar base atualizada (so se a coleta deu certo)
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coleta/base_consolidada_com_caixa.csv historico/base_leiloes_encerrados.csv
+          git add coleta/relatorio_pncp.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "Nenhuma alteracao na base."
+            exit 0
+          fi
+          git commit -m "Coleta madrugada PNCP: atualiza base de imoveis"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && break
+            echo "Push falhou (tentativa $i), aguardando..."
+            sleep $((i * 23))
+          done
+
+      - name: Aviso de falha identificando a fonte
+        if: failure()
+        run: |
+          {
+            echo "## Falha na coleta da madrugada - fonte: PNCP"
+            echo ""
+            echo "A base NAO foi alterada (trava de sanidade/backup do coletor)."
+            echo "Se o log mostrar HTTP 403/429, o coletor para na hora, sem"
+            echo "insistir, conforme a politica de fontes."
+            echo "As outras fontes (Caixa, Lance) rodam em workflows proprios"
+            echo "e nao foram afetadas por esta falha."
+          } >> "$GITHUB_STEP_SUMMARY"
