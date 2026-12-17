@@ -1,0 +1,63 @@
+{
+  "quando": "2026-12-17T12:37:59.221399+00:00",
+  "modo": "completo",
+  "verificados": 23900,
+  "antes_por_fonte": {
+    "Portal Zuk": 871,
+    "Lance no Leilão": 684,
+    "Mega Leilões": 27,
+    "Banco PAN / D1LANCE": 35,
+    "Portal Seu Imóvel BB": 231,
+    "Vitrine Bradesco": 101,
+    "Caixa": 21917,
+    "PNCP": 34
+  },
+  "removidos_por_fonte": {},
+  "remocao_bloqueada_por_fonte": {
+    "Mega Leilões": {
+      "quantidade": 24,
+      "urls": [
+        "https://www.megaleiloes.com.br/imoveis/apartamentos/sp/sao-vicente/direitos-sobre-apartamento-26-m2-praia-do-gonzaguinha-gonzaguinha-sao-vicente-sp-j129508?utm_source=megaleiloes&utm_medium=link&utm_campaign=direitos-sobre-apartamento-26-m2-praia-do-gonzaguinha-gonzaguinha-sao-vicente-sp-j129508&utm_term=J129508&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/terrenos-e-lotes/sp/sorocaba/terreno-250-m2-jardim-luciana-maria-sorocaba-sp-j129546?utm_source=megaleiloes&utm_medium=link&utm_campaign=terreno-250-m2-jardim-luciana-maria-sorocaba-sp-j129546&utm_term=J129546&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/apartamentos/sp/jundiai/apartamento-77-m2-01-vaga-jardim-messina-jundiai-sp-j128529?utm_source=megaleiloes&utm_medium=link&utm_campaign=apartamento-77-m2-01-vaga-jardim-messina-jundiai-sp-j128529&utm_term=J128529&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/casas/sp/aruja/casa-em-terreno-1267-m2-chacaras-copaco-aruja-sp-j129529?utm_source=megaleiloes&utm_medium=link&utm_campaign=casa-em-terreno-1267-m2-chacaras-copaco-aruja-sp-j129529&utm_term=J129529&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/imoveis-comerciais/sp/marilia/parte-ideal-25-sobre-imovel-comercial-349-m2-jardim-esplanada-marilia-sp-j129539?utm_source=megaleiloes&utm_medium=link&utm_campaign=parte-ideal-25-sobre-imovel-comercial-349-m2-jardim-esplanada-marilia-sp-j129539&utm_term=J129539&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/casas/sp/sao-paulo/casa-em-terreno-165-m2-vila-moinho-velho-sao-paulo-sp-j128542?utm_source=megaleiloes&utm_medium=link&utm_campaign=casa-em-terreno-165-m2-vila-moinho-velho-sao-paulo-sp-j128542&utm_term=J128542&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/vagas-de-garagem/sp/sao-caetano-do-sul/vaga-de-garagem-10-m2-unid-05-do-edificio-barao-de-tefe-santa-paula-sao-caetano-do-sul-sp-j130622?utm_source=megaleiloes&utm_medium=link&utm_campaign=vaga-de-garagem-10-m2-unid-05-do-edificio-barao-de-tefe-santa-paula-sao-caetano-do-sul-sp-j130622&utm_term=J130622&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/imoveis-comerciais/sp/olimpia/fracao-ideal-113-sobre-unidade-hoteleira-66-m2-unid-1608-no-olimpia-park-resort-olimpia-sp-j130611?utm_source=megaleiloes&utm_medium=link&utm_campaign=fracao-ideal-113-sobre-unidade-hoteleira-66-m2-unid-1608-no-olimpia-park-resort-olimpia-sp-j130611&utm_term=J130611&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/terrenos-e-lotes/sp/sorocaba/terreno-124-m2-parque-vitoria-regia-sorocaba-sp-j130626?utm_source=megaleiloes&utm_medium=link&utm_campaign=terreno-124-m2-parque-vitoria-regia-sorocaba-sp-j130626&utm_term=J130626&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/imoveis-rurais/sp/brotas/imovel-rural-72-ha-sitio-das-primaveras-brotas-sp-j130603?utm_source=megaleiloes&utm_medium=link&utm_campaign=imovel-rural-72-ha-sitio-das-primaveras-brotas-sp-j130603&utm_term=J130603&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/terrenos-e-lotes/go/goiania/direitos-sobre-terreno-390-m2-jardim-bela-vista-goiania-go-j130601?utm_source=megaleiloes&utm_medium=link&utm_campaign=direitos-sobre-terreno-390-m2-jardim-bela-vista-goiania-go-j130601&utm_term=J130601&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/apartamentos/sp/sao-paulo/apartamento-62-m2-01-vaga-vila-formosa-sao-paulo-sp-j129527?utm_source=megaleiloes&utm_medium=link&utm_campaign=apartamento-62-m2-01-vaga-vila-formosa-sao-paulo-sp-j129527&utm_term=J129527&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/apartamentos/sp/sao-paulo/fracao-ideal-de-apartamento-unid-11-b-vila-curuca-velha-sao-paulo-sp-j129510?utm_source=megaleiloes&utm_medium=link&utm_campaign=fracao-ideal-de-apartamento-unid-11-b-vila-curuca-velha-sao-paulo-sp-j129510&utm_term=J129510&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/apartamentos/sp/cotia/direitos-sobre-apartamento-43-m2-01-vaga-jardim-nossa-sra-das-gracas-cotia-sp-j130623?utm_source=megaleiloes&utm_medium=link&utm_campaign=direitos-sobre-apartamento-43-m2-01-vaga-jardim-nossa-sra-das-gracas-cotia-sp-j130623&utm_term=J130623&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/imoveis-comerciais/sp/mogi-guacu/imovel-comercial-176-m2-e-casa-103-m2-jardim-selma-mogi-guacu-sp-j129468?utm_source=megaleiloes&utm_medium=link&utm_campaign=imovel-comercial-176-m2-e-casa-103-m2-jardim-selma-mogi-guacu-sp-j129468&utm_term=J129468&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/casas/sp/itanhaem/casa-em-terreno-de-125-m2-jardim-suarao-itanhaem-sp-j129929?utm_source=megaleiloes&utm_medium=link&utm_campaign=casa-em-terreno-de-125-m2-jardim-suarao-itanhaem-sp-j129929&utm_term=J129929&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/casas/sp/sao-paulo/casas-em-terreno-431-m2-jardim-da-gloria-sao-paulo-sp-j130588?utm_source=megaleiloes&utm_medium=link&utm_campaign=casas-em-terreno-431-m2-jardim-da-gloria-sao-paulo-sp-j130588&utm_term=J130588&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/casas/sp/bauru/casa-256-m2-jardim-panorama-bauru-sp-j129591?utm_source=megaleiloes&utm_medium=link&utm_campaign=casa-256-m2-jardim-panorama-bauru-sp-j129591&utm_term=J129591&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/apartamentos/sp/ribeirao-preto/apartamento-comercial-28-m2-unid-709-a-bosque-das-juritis-ribeirao-preto-sp-j130616?utm_source=megaleiloes&utm_medium=link&utm_campaign=apartamento-comercial-28-m2-unid-709-a-bosque-das-juritis-ribeirao-preto-sp-j130616&utm_term=J130616&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/apartamentos/sp/osasco/direitos-sobre-apartamento-76-m2-centro-osasco-sp-j130625?utm_source=megaleiloes&utm_medium=link&utm_campaign=direitos-sobre-apartamento-76-m2-centro-osasco-sp-j130625&utm_term=J130625&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/terrenos-e-lotes/mt/gaucha-do-norte/terreno-600-m2-loteamento-cidade-gaucha-do-norte-gaucha-do-norte-mt-j130633?utm_source=megaleiloes&utm_medium=link&utm_campaign=terreno-600-m2-loteamento-cidade-gaucha-do-norte-gaucha-do-norte-mt-j130633&utm_term=J130633&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/apartamentos/sp/sao-vicente/direitos-sobre-apartamento-26-m2-praia-do-gonzaguinha-sao-vicente-sp-j129894?utm_source=megaleiloes&utm_medium=link&utm_campaign=direitos-sobre-apartamento-26-m2-praia-do-gonzaguinha-sao-vicente-sp-j129894&utm_term=J129894&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/vagas-de-garagem/sp/sao-paulo/box-de-garagem-20-m2-unid-27-f-1--garagem-central-riachuelo-se-sao-paulo-sp-j129587?utm_source=megaleiloes&utm_medium=link&utm_campaign=box-de-garagem-20-m2-unid-27-f-1--garagem-central-riachuelo-se-sao-paulo-sp-j129587&utm_term=J129587&utm_content=link",
+        "https://www.megaleiloes.com.br/imoveis/apartamentos/sp/praia-grande/direitos-sobre-apartamento-30-m2-01-vaga-praia-ocian-praia-grande-sp-j128072?utm_source=megaleiloes&utm_medium=link&utm_campaign=direitos-sobre-apartamento-30-m2-01-vaga-praia-ocian-praia-grande-sp-j128072&utm_term=J128072&utm_content=link"
+      ]
+    }
+  },
+  "indeterminados": 22847,
+  "portais_pausados": [
+    "d1lance.com.br",
+    "venda-imoveis.caixa.gov.br",
+    "www.portalzuk.com.br"
+  ],
+  "depois_por_fonte": {
+    "Portal Zuk": 871,
+    "Lance no Leilão": 684,
+    "Mega Leilões": 27,
+    "Banco PAN / D1LANCE": 35,
+    "Portal Seu Imóvel BB": 231,
+    "Vitrine Bradesco": 101,
+    "Caixa": 21917,
+    "PNCP": 34
+  }
+}
