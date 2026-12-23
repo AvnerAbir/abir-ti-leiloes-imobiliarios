@@ -1,7 +1,7 @@
 {
-  "quando": "2026-12-21T17:48:48.123325+00:00",
+  "quando": "2026-12-23T15:38:02.520255+00:00",
   "modo": "completo",
-  "verificados": 23872,
+  "verificados": 23870,
   "antes_por_fonte": {
     "Portal Zuk": 871,
     "Lance no Leilão": 684,
@@ -10,11 +10,11 @@
     "Portal Seu Imóvel BB": 231,
     "Vitrine Bradesco": 101,
     "Caixa": 21917,
-    "PNCP": 30
+    "PNCP": 28
   },
   "removidos_por_fonte": {},
   "remocao_bloqueada_por_fonte": {},
-  "indeterminados": 22853,
+  "indeterminados": 22843,
   "portais_pausados": [
     "d1lance.com.br",
     "venda-imoveis.caixa.gov.br",
@@ -28,6 +28,6 @@
     "Portal Seu Imóvel BB": 231,
     "Vitrine Bradesco": 101,
     "Caixa": 21917,
-    "PNCP": 30
+    "PNCP": 28
   }
 }
