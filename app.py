@@ -253,6 +253,87 @@ def validar_login(usuario, senha):
     return False, None, None
 
 
+def _credencial_atual(usuario):
+    for cadastro in carregar_usuarios():
+        if str(cadastro.get("usuario", "")).casefold() == str(usuario).casefold():
+            salt = cadastro.get("salt", "")
+            senha_hash = cadastro.get("senha_hash", "")
+            try:
+                from seguranca.senhas_contas import obter_sobrescrita
+                sobrescrita = obter_sobrescrita(cadastro.get("usuario", ""))
+                if sobrescrita:
+                    salt = sobrescrita.get("salt", "")
+                    senha_hash = sobrescrita.get("senha_hash", "")
+            except Exception:
+                pass
+            return cadastro.get("usuario", ""), salt, senha_hash
+    return None, "", ""
+
+
+def tratar_link_redefinicao():
+    token = st.query_params.get("reset")
+    if not token:
+        return
+    from seguranca.redefinicao_senha import validar_token, impressao_credencial
+    segredo = st.secrets.get("redefinicao_secret", "")
+    payload = validar_token(str(token), segredo) if segredo else None
+    usuario, salt, senha_hash = (None, "", "")
+    if payload:
+        usuario, salt, senha_hash = _credencial_atual(payload.get("u", ""))
+    if (not payload or not usuario
+            or payload.get("imp") != impressao_credencial(salt, senha_hash)):
+        st.error("Link inválido ou expirado. Peça um novo em “Redefinir senha”.")
+        st.stop()
+    st.subheader("Criar nova senha")
+    with st.form("form_nova_senha"):
+        nova = st.text_input("Nova senha (mínimo 12 caracteres)", type="password")
+        confirmar = st.text_input("Confirmar nova senha", type="password")
+        salvar = st.form_submit_button("Salvar nova senha", use_container_width=True)
+    if salvar:
+        if len(nova) < 12:
+            st.error("Use uma senha com pelo menos 12 caracteres.")
+        elif nova != confirmar:
+            st.error("A confirmação não confere.")
+        else:
+            import secrets as _secrets
+            from seguranca.senhas_contas import salvar_sobrescrita
+            novo_salt = _secrets.token_hex(16)
+            salvar_sobrescrita(usuario, novo_salt, calcular_hash_senha(nova, novo_salt))
+            st.query_params.clear()
+            st.success("Senha redefinida. Entre com a nova senha.")
+    st.stop()
+
+
+def _aba_redefinir_senha():
+    import time as _time
+    st.caption("Informe seu usuário. Se houver e-mail cadastrado, "
+               "enviaremos um link para criar uma nova senha.")
+    with st.form("form_redefinir"):
+        usuario = st.text_input("Usuário", key="reset_usuario")
+        pedir = st.form_submit_button("Enviar link de redefinição",
+                                      use_container_width=True)
+    if not pedir:
+        return
+    ultimo = st.session_state.get("reset_ultimo_pedido", 0)
+    if _time.time() - ultimo < 60:
+        st.info("Aguarde um minuto antes de pedir outro link.")
+        return
+    st.session_state["reset_ultimo_pedido"] = _time.time()
+    try:
+        from seguranca.redefinicao_senha import gerar_token, mapa_emails, enviar_link
+        segredo = st.secrets.get("redefinicao_secret", "")
+        cadastrado, salt, senha_hash = _credencial_atual(usuario.strip())
+        email = mapa_emails(st.secrets).get(str(cadastrado or "").casefold())
+        if segredo and cadastrado and email:
+            token = gerar_token(cadastrado, salt, senha_hash, segredo)
+            base = str(st.secrets.get("app_base_url", "")).rstrip("/")
+            enviar_link(st.secrets, email, f"{base}/?reset={token}")
+    except Exception:
+        pass
+    st.success("Se houver uma conta com e-mail cadastrado para esse usuário, "
+               "o link de redefinição foi enviado. Confira também o spam.")
+
+
 def verificar_acesso():
 
     if MODO_TESTE_SEM_LOGIN:
@@ -273,6 +354,8 @@ def verificar_acesso():
     if st.session_state.get("autenticado", False):
         return True
 
+    tratar_link_redefinicao()
+
     st.markdown("""
     <div class="abir-header">
         <div class="abir-logo">ABIR TI</div>
@@ -282,38 +365,44 @@ def verificar_acesso():
     </div>
     """, unsafe_allow_html=True)
 
-    st.subheader("Acesso à plataforma")
-    st.caption("Área restrita para usuários autorizados.")
+    aba_entrar, aba_reset = st.tabs(["Entrar", "Redefinir senha"])
 
-    with st.form("form_login"):
+    with aba_entrar:
+        st.subheader("Acesso à plataforma")
+        st.caption("Área restrita para usuários autorizados.")
 
-        usuario = st.text_input("Usuário")
-        senha = st.text_input("Senha", type="password")
+        with st.form("form_login"):
 
-        entrar = st.form_submit_button(
-            "Entrar",
-            use_container_width=True
-        )
+            usuario = st.text_input("Usuário")
+            senha = st.text_input("Senha", type="password")
 
-    if entrar:
+            entrar = st.form_submit_button(
+                "Entrar",
+                use_container_width=True
+            )
 
-        sucesso, perfil, usuario_autenticado = validar_login(usuario.strip(), senha)
+        if entrar:
 
-        if sucesso:
+            sucesso, perfil, usuario_autenticado = validar_login(usuario.strip(), senha)
 
-            st.session_state["autenticado"] = True
-            st.session_state["perfil_atual"] = perfil
-            st.session_state["usuario_atual"] = usuario_autenticado
-            try:
-                from auditoria.auditoria import registrar_evento
-                registrar_evento(usuario_autenticado, perfil, "login")
-            except Exception as exc:
-                st.warning(f"Login realizado, mas não foi possível gravar a auditoria: {exc}")
+            if sucesso:
 
-            st.rerun()
+                st.session_state["autenticado"] = True
+                st.session_state["perfil_atual"] = perfil
+                st.session_state["usuario_atual"] = usuario_autenticado
+                try:
+                    from auditoria.auditoria import registrar_evento
+                    registrar_evento(usuario_autenticado, perfil, "login")
+                except Exception as exc:
+                    st.warning(f"Login realizado, mas não foi possível gravar a auditoria: {exc}")
 
-        else:
-            st.error("Usuário ou senha inválidos.")
+                st.rerun()
+
+            else:
+                st.error("Usuário ou senha inválidos.")
+
+    with aba_reset:
+        _aba_redefinir_senha()
 
     st.stop()
 
