@@ -1665,7 +1665,7 @@ else:
     if st.button("Verificar status do leilão", key=f"btn_status_ficha_{_id_imovel_abir(registro)}", use_container_width=True):
         from coleta.status_leilao import classificar as _classificar_status
         _status_ficha = _classificar_status(dict(registro), pd.Timestamp.now(tz="America/Sao_Paulo").date())
-        st.info(f"**Status do leilão:** {_status_ficha['status']} - {_status_ficha['motivo']}")
+        st.info(f"**Status do leilão:** {_status_ficha.get('Status_Leilao', '')} - {_status_ficha.get('Motivo', '')}")
 
     with st.container(border=True):
 
