@@ -19,44 +19,37 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Smoke de sintaxe e coleta com gate robots
+      - name: Smoke sintaxe e coleta gate robots termos
         run: |
           set -euo pipefail
           python -m py_compile coleta/coletores/parsers.py coleta/coletores/nucleo.py coleta/coletores/pesquisar_novos.py coleta/coletores/integrar_base.py
           mkdir -p coleta/coletores/saida coleta/backups
           cd coleta
-          python -m coletores.pesquisar_novos --saida coletores/saida/novos.json --relatorio coletores/saida/relatorio_novos.json
+          python -m coletores.pesquisar_novos --saida coletores/saida/novos.json
           cd ..
-          echo '=== relatorio_novos.json ==='
-          cat coleta/coletores/saida/relatorio_novos.json
+          ls -lh coleta/coletores/saida/novos.json
+          head -c 4000 coleta/coletores/saida/novos.json; echo
           ls -la coleta/*.csv || true
-      - name: Integrar dry-run ou aplicar com backup e smoke
+      - name: Integrar dry-run ou aplicar backup smoke
         env:
           MODO: ${{ inputs.modo }}
         run: |
           set -euo pipefail
           BASE=coleta/base_consolidada_com_caixa.csv
           test -f "$BASE"
-          echo "base antes: $(wc -l < $BASE) linhas"
+          echo "base antes linhas: $(wc -l < $BASE)"
           if [ "$MODO" = "dry-run" ]; then
             python coleta/coletores/integrar_base.py --novos coleta/coletores/saida/novos.json --base "$BASE" --dry-run | tee coleta/coletores/saida/integracao.txt
           else
             BK=coleta/backups/base_antes_novos_$(date -u +%Y%m%dT%H%M%SZ).csv
             cp "$BASE" "$BK"
-            echo "backup: $BK $(wc -l < $BK) linhas"
+            echo "backup: $BK linhas: $(wc -l < $BK)"
             python coleta/coletores/integrar_base.py --novos coleta/coletores/saida/novos.json --base "$BASE" --aplicar --saida coleta/base_nova.csv | tee coleta/coletores/saida/integracao.txt
-            python - <<'PY'
-          import csv, collections, json, sys
-          rows=list(csv.DictReader(open('coleta/base_nova.csv',encoding='utf-8-sig')))
-          print('smoke base_nova linhas:',len(rows))
-          print('smoke colunas:',list(rows[0].keys()) if rows else [])
-          for col in ('fonte','origem','portal'):
-              if rows and col in rows[0]:
-                  print('smoke por',col,collections.Counter(r[col] for r in rows).most_common(20))
-          assert rows, 'base_nova vazia'
-          PY
+            echo "smoke base_nova linhas: $(wc -l < coleta/base_nova.csv)"
+            head -n 2 coleta/base_nova.csv
+            test "$(wc -l < coleta/base_nova.csv)" -gt 1
             mv coleta/base_nova.csv "$BASE"
-            echo "base depois: $(wc -l < $BASE) linhas"
+            echo "base depois linhas: $(wc -l < $BASE)"
           fi
           cat coleta/coletores/saida/integracao.txt
       - uses: actions/upload-artifact@v4
@@ -71,5 +64,5 @@ jobs:
           git config user.email github-actions@github.com
           git add coleta/base_consolidada_com_caixa.csv coleta/backups coleta/coletores/saida
           git diff --cached --stat
-          git commit -m 'data(coleta): integrar novos leiloeiros com backup e smoke' || echo 'sem mudancas'
+          git commit -m 'data(coleta): integrar novos leiloeiros backup smoke' || echo 'sem mudancas'
           git push
