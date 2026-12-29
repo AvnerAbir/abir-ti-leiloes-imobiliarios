@@ -1,0 +1,14 @@
+{
+  "base_antes": 23869,
+  "recebidos": 1,
+  "novos": 1,
+  "duplicados": 0,
+  "por_fonte": {
+    "Alfa Leilões": {
+      "novos": 1,
+      "duplicados": 0
+    }
+  },
+  "base_depois": 23870
+}
+Gravado: coleta/base_nova.csv (23870 registros, 35 colunas)
