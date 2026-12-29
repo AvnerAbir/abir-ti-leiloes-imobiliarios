@@ -51,9 +51,9 @@ def ultima_praca(reg: dict) -> date | None:
                          parse_data(reg.get("Data_Segunda_Praca"))) if d]
     return max(datas) if datas else None
 
-def classificar(reg: dict, hoje: date, dias_sem_data: int | None = None) -> dict:
+def classificar(reg: dict, hoje: date | None = None, dias_sem_data: int | None = None) -> dict:
     """Devolve dict com os 5 campos + selos de exibição. Não altera `reg`."""
-    up = ultima_praca(reg)
+    hoje = hoje or date.today(); up = ultima_praca(reg)
     anterior = str(reg.get("Status_Leilao") or "").strip()
     out = {"Status_Leilao": "disponivel", "Data_Ultima_Praca": up.isoformat() if up else "",
            "Data_Deteccao": "", "Motivo": "",
