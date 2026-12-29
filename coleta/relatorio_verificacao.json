@@ -1,5 +1,5 @@
 {
-  "quando": "2026-12-27T15:18:21.348466+00:00",
+  "quando": "2026-12-29T16:30:27.112457+00:00",
   "modo": "completo",
   "verificados": 23869,
   "antes_por_fonte": {
@@ -14,7 +14,7 @@
   },
   "removidos_por_fonte": {},
   "remocao_bloqueada_por_fonte": {},
-  "indeterminados": 22841,
+  "indeterminados": 22846,
   "portais_pausados": [
     "d1lance.com.br",
     "venda-imoveis.caixa.gov.br",
