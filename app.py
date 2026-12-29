@@ -1663,9 +1663,9 @@ else:
 
     registro = resultado.iloc[posicao]
     if st.button("Verificar status do leilão", key=f"btn_status_ficha_{_id_imovel_abir(registro)}", use_container_width=True):
-        from coleta.status_leilao import status_do_registro as _status_do_registro
-        _status_ficha = _status_do_registro(registro)
-        st.info(f"**Status do leilão:** {_status_ficha['rotulo']} - {_status_ficha['motivo']}")
+        from coleta.status_leilao import classificar as _classificar_status
+        _status_ficha = _classificar_status(dict(registro), pd.Timestamp.now(tz="America/Sao_Paulo").date())
+        st.info(f"**Status do leilão:** {_status_ficha['status']} - {_status_ficha['motivo']}")
 
     with st.container(border=True):
 
