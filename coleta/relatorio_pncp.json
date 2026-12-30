@@ -1,10 +1,10 @@
 {
   "fonte": "PNCP (API publica)",
-  "data_coleta": "2026-12-29",
+  "data_coleta": "2026-12-30",
   "janela_dias": 60,
   "modalidades": {
     "Leilão eletrônico (PNCP)": {
-      "lidos": 270,
+      "lidos": 271,
       "paginas": 6
     },
     "Leilão presencial (PNCP)": {
@@ -12,10 +12,10 @@
       "paginas": 2
     }
   },
-  "imoveis_no_periodo": 95,
+  "imoveis_no_periodo": 93,
   "ativos_na_base": 27,
-  "encerrados_arquivados_novos": 1,
-  "base_antes": 23869,
-  "base_depois": 23869,
+  "encerrados_arquivados_novos": 0,
+  "base_antes": 23870,
+  "base_depois": 23870,
   "pncp_antes": 27
 }
