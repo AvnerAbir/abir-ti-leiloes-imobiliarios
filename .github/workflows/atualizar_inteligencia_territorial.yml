@@ -8,7 +8,7 @@ on:
         required: true
         default: "2024,2025,2026"
   schedule:
-    - cron: "0 10 * * 1"
+    - cron: '13 3 * * 1'
 
 permissions:
   contents: write
@@ -21,6 +21,9 @@ jobs:
   atualizar:
     runs-on: ubuntu-latest
     steps:
+      - name: Jitter
+        if: github.event_name == 'schedule'
+        run: sleep $((19 + RANDOM % 389))
       - name: Baixar projeto
         uses: actions/checkout@v4
       - name: Configurar Python
