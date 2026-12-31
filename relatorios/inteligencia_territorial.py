@@ -104,7 +104,7 @@ def conectar():
 
 def _baixar(url, destino):
     destino.parent.mkdir(parents=True, exist_ok=True)
-    resposta = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=(30, 300))
+    resposta = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=(3, 15))
     resposta.raise_for_status()
     if len(resposta.content) < 1000:
         raise RuntimeError("O servidor retornou um arquivo vazio ou uma página de erro.")
@@ -324,7 +324,7 @@ def atualizar_bases(anos_sinesp=(2026,), incluir_atlas=True):
     if incluir_atlas:
         destino = DATA_DIR / "atlas_desastres.csv"
         try:
-            pagina = requests.get(ATLAS_DOWNLOADS, headers={"User-Agent": USER_AGENT}, timeout=60)
+            pagina = requests.get(ATLAS_DOWNLOADS, headers={"User-Agent": USER_AGENT}, timeout=15)
             pagina.raise_for_status()
             padrao_link = r"""href=["']([^"']*BD_Atlas_[^"']*_Consolidado\.csv)["']"""
             links = re.findall(padrao_link, pagina.text, flags=re.I)

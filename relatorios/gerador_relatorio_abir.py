@@ -255,14 +255,14 @@ def pesquisar_entorno(lat: float, lon: float, cache: dict, raio_m: int = RAIO_AN
             partes = []
             for chave_tag, valores in tags:
                 partes.append('nwr(around:%s,%s,%s)["%s"~"^(%s)$"];' % (raio_m, lat, lon, chave_tag, valores))
-            consulta = "[out:json][timeout:60];(" + "".join(partes) + ");out center tags " + str(LIMITE_POIS_OSM) + ";"
+            consulta = "[out:json][timeout:20];(" + "".join(partes) + ");out center tags " + str(LIMITE_POIS_OSM) + ";"
             resposta = None
             ultimo_erro = None
             for endpoint in OVERPASS_ENDPOINTS:
                 try:
                     tentativa = requests.post(
                         endpoint, data={"data": consulta},
-                        headers={"User-Agent": USER_AGENT}, timeout=(5, 35)
+                        headers={"User-Agent": USER_AGENT}, timeout=(3, 12)
                     )
                     tentativa.raise_for_status()
                     resposta = tentativa

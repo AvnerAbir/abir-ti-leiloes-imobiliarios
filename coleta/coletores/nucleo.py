@@ -191,9 +191,16 @@ class Fetcher:
             rp = urllib.robotparser.RobotFileParser()
             rp.set_url(f"{dominio}/robots.txt")
             try:
-                rp.read()
+                req = urllib.request.Request(f"{dominio}/robots.txt", headers={"User-Agent": UA})
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    rp.parse(resp.read().decode("utf-8", "ignore").splitlines())
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    rp.parse([]); self._robots[dominio] = rp
+                else:
+                    self._robots[dominio] = None
             except Exception:
-                self._robots[dominio] = None  # inacessível = não coletar
+                self._robots[dominio] = None
             else:
                 self._robots[dominio] = rp
         rp = self._robots[dominio]

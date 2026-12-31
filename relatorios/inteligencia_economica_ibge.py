@@ -161,7 +161,7 @@ def localizar_municipio(municipio, uf, cache):
             if uf in UF_IDS else URL_LOCALIDADES
         )
         resposta = requests.get(
-            url_localidades, headers=HEADERS, timeout=(5, 20)
+            url_localidades, headers=HEADERS, timeout=(3, 8)
         )
         resposta.raise_for_status()
     except requests.RequestException:
@@ -206,7 +206,7 @@ def buscar_pib(codigo, cache):
             url,
             params={"localidades": f"N6[{codigo}]", "view": "flat"},
             headers=HEADERS,
-            timeout=(5, 25)
+            timeout=(3, 8)
         )
         resposta.raise_for_status()
         dados = resposta.json()
@@ -256,7 +256,7 @@ def buscar_pib_per_capita(codigo, cache):
     try:
         url = f"{URL_INDICADORES}/-/indicadores/47001/resultados/{codigo_api}"
         resposta = requests.get(
-            url, headers=HEADERS, timeout=(5, 20)
+            url, headers=HEADERS, timeout=(3, 8)
         )
         resposta.raise_for_status()
         dados = resposta.json()
