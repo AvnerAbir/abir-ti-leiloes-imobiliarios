@@ -65,6 +65,10 @@ def classificar(reg: dict, hoje: date | None = None, dias_sem_data: int | None =
             out.update(Status_Leilao=anterior, Motivo=str(reg.get("Motivo") or "confirmado_na_fonte"),
                        Data_Deteccao=str(reg.get("Data_Deteccao") or ""))
             return out
+    if anterior == "retirado_da_fonte":
+        out.update(Status_Leilao=anterior, Motivo=str(reg.get("Motivo") or "retirado_requer_confirmacao"),
+                   Data_Deteccao=str(reg.get("Data_Deteccao") or ""))
+        return out
     if up and up < hoje:
         out.update(Status_Leilao="vencido_aguardando_confirmacao", Motivo="praca_vencida",
                    Data_Deteccao=str(reg.get("Data_Deteccao") or "") if anterior == "vencido_aguardando_confirmacao"
