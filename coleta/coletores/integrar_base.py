@@ -22,7 +22,7 @@ COLUNAS_BASE = ["Site_Origem","Modalidade","Codigo_Imovel","Codigo_Leilao",
  "Lance_Inicial","Data_Lance_Inicial","Incremento","Matricula","Processo",
  "Ocupacao","Link","Link_Relacao_Leilao","Situacao_Extracao","Classificacao",
  "Preco_Oferta","Desconto_Percentual","Financiamento","Area_Privativa",
- "Quartos","Vagas","URL_API","Data_Captura"]
+ "Quartos","Vagas","URL_API","Data_Captura","Status_Leilao","Motivo","Data_Deteccao"]
 
 FONTE_EXIBIDA = {
  "leilojus_tjdft": ("LeiloJus/TJDFT", "Judicial"),
