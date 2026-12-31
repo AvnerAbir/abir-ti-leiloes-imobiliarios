@@ -1,5 +1,8 @@
 name: Coleta mais fontes DJEN PNCP Kron Bueno
 on:
+  schedule:
+    - cron: '23 4 * * *'
+
   workflow_dispatch:
     inputs:
       modo:
@@ -15,6 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+          - name: Jitter
+              if: github.event_name == 'schedule'
+              run: sleep $((17 + RANDOM % 613))
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
