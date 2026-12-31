@@ -1,5 +1,7 @@
 name: Coleta novos leiloeiros
 on:
+  schedule:
+    - cron: '53 4 * * 2,5'
   workflow_dispatch:
     inputs:
       modo:
@@ -15,6 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+          - name: Jitter
+          if: github.event_name == 'schedule'
+          run: sleep $((11 + RANDOM % 271))
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
