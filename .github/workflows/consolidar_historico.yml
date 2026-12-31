@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
-          - name: Jitter
+  - name: Jitter
         if: github.event_name == 'schedule'
         run: sleep $((23 + RANDOM % 521))
       - name: Baixar repositório
