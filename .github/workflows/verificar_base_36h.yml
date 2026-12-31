@@ -6,7 +6,7 @@ name: Verificacao da base a cada 36 horas
 # ~48h (sempre >= 36h), sem intervencao manual.
 on:
   schedule:
-    - cron: "17 7 * * *"   # 04h17 BRT, todo dia (portao de 36h decide)
+    - cron: '23 7 * * *'
   workflow_dispatch:
     inputs:
       forcar:
@@ -26,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
+      - name: Jitter
+        if: github.event_name == 'schedule'
+        run: sleep $((13 + RANDOM % 359))
       - name: Baixar projeto
         uses: actions/checkout@v4
 
