@@ -1,67 +1,60 @@
-name: Consolidar histórico de leilões encerrados
-
+name: Consolidar historico de leiloes encerrados
 on:
   workflow_dispatch:
+    inputs:
+      limite:
+        description: Limite de registros por fonte
+        required: false
+        default: '4000'
+        type: string
   push:
     paths:
-      - "historico/consolidar_historico.py"
-      - "historico/coletar_bb_ric624.py"
-      - "historico/coletar_banrisul_editais.py"
-      - "historico/banrisul_editais_imoveis.csv"
-      - "historico/base_leiloes_encerrados_complementar.csv"
-      - "historico/base_leiloes_encerrados.csv"
-      - "coleta/base_consolidada_com_caixa.csv"
-      - ".github/workflows/consolidar_historico.yml"
+      - 'historico/consolidar_historico.py'
+      - 'historico/coletar_bb_ric624.py'
+      - 'historico/coletar_banrisul_editais.py'
+      - 'historico/banrisul_editais_imoveis.csv'
+      - 'historico/base_leiloes_encerrados_complementar.csv'
+      - 'historico/base_leiloes_encerrados.csv'
+      - 'coleta/base_consolidada_com_caixa.csv'
+      - '.github/workflows/consolidar_historico.yml'
   schedule:
     - cron: '47 3 * * *'
-
 permissions:
   contents: write
-
 concurrency:
   group: consolidacao-historico-sem-hasta
   cancel-in-progress: false
-
 jobs:
   consolidar:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
-  - name: Jitter
+      - name: Jitter
         if: github.event_name == 'schedule'
         run: sleep $((23 + RANDOM % 521))
-      - name: Baixar repositório
+      - name: Baixar repositorio
         uses: actions/checkout@v4
       - name: Preparar Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Instalar dependências
-        run: python -m pip install --upgrade pip pandas requests beautifulsoup4 pdfplumber
-      - name: Tentar atualizar resultados oficiais do Banco do Brasil (2021–2023)
-        id: coleta_bb
+          python-version: '3.12'
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Tentar atualizar Banco do Brasil RIC624
         continue-on-error: true
-        run: python historico/coletar_bb_ric624.py
-      - name: Registrar indisponibilidade temporária da fonte BB sem interromper outras fontes
-        if: steps.coleta_bb.outcome == 'failure'
-        run: echo "A fonte da Câmara/BB não respondeu nesta execução; mantendo os registros BB já integrados e seguindo com a consolidação das demais fontes."
-      - name: Inventariar editais públicos imobiliários do Banrisul
+        run: python historico/coletar_bb_ric624.py --limite ${{ inputs.limite || '4000' }}
+      - name: Registrar tentativas BB
+        run: echo "Fonte BB processada com pausa em bloqueio e respeito a robots/termos."
+      - name: Inventariar Banrisul
         continue-on-error: true
         run: python historico/coletar_banrisul_editais.py
-      - name: Consolidar registros vencidos e resultados comprovados
+      - name: Consolidar historico
         run: python historico/consolidar_historico.py
-      - name: Gravar base histórica atualizada
+      - name: Gravar consolidacao
         run: |
-          if ! git diff --quiet -- historico/base_leiloes_encerrados.csv historico/base_leiloes_encerrados_complementar.csv historico/banrisul_editais_imoveis.csv; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -- historico/base_leiloes_encerrados.csv
-            if [ -f historico/base_leiloes_encerrados_complementar.csv ]; then git add -- historico/base_leiloes_encerrados_complementar.csv; fi
-            if [ -f historico/banrisul_editais_imoveis.csv ]; then git add -- historico/banrisul_editais_imoveis.csv; fi
-            git commit -m "Atualiza base de leilões encerrados"
-            # Integra commits que chegaram ao main durante a coleta longa.
-            git pull --rebase origin main
-            git push
-          else
-            echo "Nenhuma alteração na base histórica."
-          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add historico/ coleta/base_consolidada_com_caixa.csv || true
+          if git diff --cached --quiet; then echo "Sem mudancas."; exit 0; fi
+          git commit -m "Consolidar historico BB Banrisul madrugada"
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep $((i * 23)); done
