@@ -13,7 +13,7 @@ on:
       - "coleta/base_consolidada_com_caixa.csv"
       - ".github/workflows/consolidar_historico.yml"
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: '47 3 * * *'
 
 permissions:
   contents: write
@@ -27,6 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
+          - name: Jitter
+            if: github.event_name == 'schedule'
+            run: sleep $((23 + RANDOM % 521))
       - name: Baixar repositório
         uses: actions/checkout@v4
       - name: Preparar Python
