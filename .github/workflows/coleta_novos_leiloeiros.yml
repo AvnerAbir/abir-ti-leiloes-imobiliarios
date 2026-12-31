@@ -3,13 +3,13 @@ on:
   schedule:
     - cron: '53 4 * * 2,5'
   workflow_dispatch:
-      inputs:
-        modo:
-          description: dry-run ou aplicar
-          required: true
-          default: dry-run
-          type: choice
-          options: [dry-run, aplicar]
+    inputs:
+      modo:
+        description: dry-run ou aplicar
+        required: true
+        default: dry-run
+        type: choice
+        options: [dry-run, aplicar]
 permissions:
   contents: write
 jobs:
@@ -17,9 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-  - name: Jitter
-      if: github.event_name == 'schedule'
-      run: sleep $((11 + RANDOM % 271))
+      - name: Jitter
+        if: github.event_name == 'schedule'
+        run: sleep $((11 + RANDOM % 271))
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -27,47 +27,38 @@ jobs:
       - name: Smoke sintaxe e coleta gate robots termos
         run: |
           set -euo pipefail
-          python -m py_compile coleta/coletores/parsers.py coleta/coletores/nucleo.py coleta/coletores/pesquisar_novos.py coleta/coletores/integrar_base.py
+          python -m py_compile coleta/coletores/parsers.py coleta/coletores/nucleo.py coleta/coletores/pesquisar_novos.py coleta/coletores/integrar_novos.py
           mkdir -p coleta/coletores/saida coleta/backups
           cd coleta
           python -m coletores.pesquisar_novos --saida coletores/saida/novos.json
           cd ..
           ls -lh coleta/coletores/saida/novos.json
           head -c 4000 coleta/coletores/saida/novos.json; echo
-          ls -la coleta/*.csv || true
-      - name: Integrar dry-run ou aplicar backup smoke
+      - name: Integrar backup smoke
         env:
-          MODO: ${{ inputs.modo }}
+          MODO: ${{ inputs.modo || 'aplicar' }}
         run: |
           set -euo pipefail
-          BASE=coleta/base_consolidada_com_caixa.csv
-          test -f "$BASE"
-          echo "base antes linhas: $(wc -l < $BASE)"
+          cd coleta
           if [ "$MODO" = "dry-run" ]; then
-            python coleta/coletores/integrar_base.py coleta/coletores/saida/novos.json "$BASE" | tee coleta/coletores/saida/integracao.txt
+            python -m coletores.integrar_novos --entrada coletores/saida/novos.json --dry-run
           else
-            BK=coleta/backups/base_antes_novos_$(date -u +%Y%m%dT%H%M%SZ).csv
-            cp "$BASE" "$BK"
-            echo "backup: $BK linhas: $(wc -l < $BK)"
-            python coleta/coletores/integrar_base.py coleta/coletores/saida/novos.json "$BASE" --aplicar --saida coleta/base_nova.csv | tee coleta/coletores/saida/integracao.txt
-            echo "smoke base_nova linhas: $(wc -l < coleta/base_nova.csv)"
-            head -n 2 coleta/base_nova.csv
-            test "$(wc -l < coleta/base_nova.csv)" -gt 1
-            mv coleta/base_nova.csv "$BASE"
-            echo "base depois linhas: $(wc -l < $BASE)"
+            cp -v ../banco/leiloes.db "backups/leiloes-novos-$(date -u +%Y%m%dT%H%M%SZ).db" || true
+            python -m coletores.integrar_novos --entrada coletores/saida/novos.json
           fi
-          cat coleta/coletores/saida/integracao.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
+          cd ..
+          ls -lh banco/leiloes.db coleta/backups/ || true
+      - name: Relatorio por fonte
+        uses: actions/upload-artifact@v4
         with:
-          name: coleta-novos-${{ inputs.modo }}
-          path: coleta/coletores/saida/
+          name: coleta-novos-${{ inputs.modo || 'aplicar' }}
+          path: coleta/coletores/saida/novos.json
       - name: Commit aplicar
-        if: inputs.modo == 'aplicar'
+        if: inputs.modo == 'aplicar' || github.event_name == 'schedule'
         run: |
-          git config user.name github-actions
-          git config user.email github-actions@github.com
-          git add coleta/base_consolidada_com_caixa.csv coleta/backups coleta/coletores/saida
-          git diff --cached --stat
-          git commit -m 'data(coleta): integrar novos leiloeiros backup smoke' || echo 'sem mudancas'
-          git push
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add banco/leiloes.db coleta/backups/ || true
+          if git diff --cached --quiet; then echo "Sem mudancas."; exit 0; fi
+          git commit -m "Coleta novos leiloeiros madrugada"
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep $((i * 19)); done
