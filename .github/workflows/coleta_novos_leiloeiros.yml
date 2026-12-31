@@ -18,8 +18,8 @@ jobs:
     timeout-minutes: 90
     steps:
           - name: Jitter
-          if: github.event_name == 'schedule'
-          run: sleep $((11 + RANDOM % 271))
+      if: github.event_name == 'schedule'
+      run: sleep $((11 + RANDOM % 271))
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
