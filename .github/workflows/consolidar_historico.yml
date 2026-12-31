@@ -28,8 +28,8 @@ jobs:
     timeout-minutes: 350
     steps:
           - name: Jitter
-            if: github.event_name == 'schedule'
-            run: sleep $((23 + RANDOM % 521))
+        if: github.event_name == 'schedule'
+        run: sleep $((23 + RANDOM % 521))
       - name: Baixar repositório
         uses: actions/checkout@v4
       - name: Preparar Python
