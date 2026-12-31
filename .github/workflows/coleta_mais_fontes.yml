@@ -38,7 +38,7 @@ jobs:
           ls -la coleta/*.csv || true
       - name: Integrar dry-run ou aplicar backup smoke
         env:
-          MODO: ${{ inputs.modo }}
+          MODO: ${{ inputs.modo || 'aplicar' }}
         run: |
           set -euo pipefail
           BASE=coleta/base_consolidada_com_caixa.csv
@@ -64,7 +64,7 @@ jobs:
           name: coleta-mais-${{ inputs.modo }}
           path: coleta/coletores/saida/
       - name: Commit aplicar
-        if: inputs.modo == 'aplicar'
+        if: inputs.modo == 'aplicar' || github.event_name == 'schedule'
         run: |
           git config user.name github-actions
           git config user.email github-actions@github.com
