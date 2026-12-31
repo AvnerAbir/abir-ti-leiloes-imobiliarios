@@ -20,6 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
+      - name: Jitter
+        if: github.event_name == 'schedule'
+        run: sleep $((17 + RANDOM % 431))
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
