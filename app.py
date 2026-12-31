@@ -199,16 +199,6 @@ def carregar_usuarios():
     # Combina contas administrativas dos Secrets com contas locais protegidas
     # por hash. Os Secrets prevalecem em caso de nome de usuário duplicado.
     por_usuario = {}
-    if ARQUIVO_USUARIOS.exists():
-        try:
-            with open(ARQUIVO_USUARIOS, "r", encoding="utf-8") as arquivo:
-                locais = json.load(arquivo).get("usuarios", [])
-            for cadastro in locais:
-                nome = str(cadastro.get("usuario", "")).casefold()
-                if nome:
-                    por_usuario[nome] = cadastro
-        except Exception:
-            pass
     try:
         usuarios_json = st.secrets.get("usuarios_json")
         if usuarios_json:
