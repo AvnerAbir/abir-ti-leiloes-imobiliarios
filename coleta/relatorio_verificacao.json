@@ -1,5 +1,5 @@
 {
-  "quando": "2026-12-29T16:30:27.112457+00:00",
+  "quando": "2026-12-31T16:10:31.741517+00:00",
   "modo": "completo",
   "verificados": 23869,
   "antes_por_fonte": {
@@ -10,11 +10,12 @@
     "Portal Seu Imóvel BB": 231,
     "Vitrine Bradesco": 101,
     "Caixa": 21917,
-    "PNCP": 27
+    "Alfa Leilões": 1,
+    "PNCP": 26
   },
   "removidos_por_fonte": {},
   "remocao_bloqueada_por_fonte": {},
-  "indeterminados": 22846,
+  "indeterminados": 22849,
   "portais_pausados": [
     "d1lance.com.br",
     "venda-imoveis.caixa.gov.br",
@@ -28,6 +29,7 @@
     "Portal Seu Imóvel BB": 231,
     "Vitrine Bradesco": 101,
     "Caixa": 21917,
-    "PNCP": 27
+    "Alfa Leilões": 1,
+    "PNCP": 26
   }
 }
