@@ -111,4 +111,4 @@ def link_alternativo_do_registro(registro: dict) -> str:
         url = _link_caixa_individual(candidato, codigo)
         if url and _host_pertence(urlsplit(url).hostname or "", "imoveisleilaobrasil.com.br"):
             return url
-    return ""
+    return f"https://venda-imoveis.caixa.gov.br/sistema/detalhe-imovel.asp?hdnimovel={codigo}" if codigo else ""

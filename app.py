@@ -481,21 +481,11 @@ def renderizar_link_anuncio(link, rotulo="Abrir anúncio", link_alternativo=""):
             "do mesmo imóvel."
         )
         st.link_button(
-            "Abrir ficha alternativa deste imóvel",
+            "Abrir ficha direta deste imóvel na Caixa",
             alternativo,
             use_container_width=True
         )
 
-    if "venda-imoveis.caixa.gov.br" in link.casefold():
-        st.caption(
-            "Se o portal da Caixa estiver temporariamente indisponível, "
-            "a alternativa acima abre a ficha individual correspondente, quando disponível."
-        )
-        st.link_button(
-            "Abrir busca oficial de imóveis da Caixa",
-            "https://venda-imoveis.caixa.gov.br/sistema/busca-imovel.asp?hdnNumTipoVenda=0",
-            use_container_width=True
-        )
 
 def normalizar_texto(texto):
 
@@ -913,6 +903,20 @@ with st.sidebar:
 
     estados = ["Todos"] + opcoes_coluna(df, "Estado")
 
+    try:
+        from coleta.status_leilao import aplicar as _aplicar_status
+        df = pd.DataFrame(_aplicar_status(df.to_dict('records'), __import__('datetime').date.today()))
+    except Exception:
+        if "Status_Leilao" not in df.columns:
+            df["Status_Leilao"] = "disponivel"
+    _rotulos_status = {"Disponíveis": "disponivel", "Vencidos aguardando confirmação": "vencido_aguardando_confirmacao", "Retirados da fonte": "retirado_da_fonte", "Encerrados confirmados": "encerrado_confirmado"}
+    _contagens = df["Status_Leilao"].value_counts().to_dict() if "Status_Leilao" in df.columns else {}
+    filtro_status = st.selectbox("Situação do leilão", list(_rotulos_status) + ["Todos (separados, com aviso)"], index=0, help="Padrão: somente disponíveis. Vencidos e retirados ficam separados e exigem confirmação na fonte.")
+    st.caption("Disponíveis: " + str(_contagens.get("disponivel", 0)) + " · Vencidos aguardando confirmação: " + str(_contagens.get("vencido_aguardando_confirmacao", 0)) + " · Retirados: " + str(_contagens.get("retirado_da_fonte", 0)) + " · Encerrados: " + str(_contagens.get("encerrado_confirmado", 0)))
+    if filtro_status != "Disponíveis":
+        st.warning("Aviso: esta visão inclui imóveis vencidos, retirados ou encerrados, separados dos disponíveis. Confirme na fonte oficial antes de qualquer proposta.")
+    if filtro_status in _rotulos_status:
+        df = df[df["Status_Leilao"] == _rotulos_status[filtro_status]]
     estado = st.selectbox(
         "Estado (UF)",
         estados
